@@ -17,9 +17,12 @@ use crate::{
         util::to_superscript,
         value::Value,
     },
-    expr::Expr,
+    expr::{
+        Expr, FoldedOperand, Operand,
+        dag::{Leaf, Operation},
+    },
     id,
-    unit::defs::UNITLESS,
+    unit::defs::{UNITLESS, ton},
 };
 
 pub mod defs;
@@ -606,7 +609,91 @@ impl Dimensioned for Expr {
         //     Unit::Trace(expr) => todo!(),
         // }
         // }
-        todo!()
+        // todo!()
+        self.fold(
+            &mut (),
+            |_, _, op: FoldedOperand<'_, Result<Unit, DimensionalError>, ()>| {
+                Ok(match op {
+                    Operand::Leaf(l) => match l {
+                        Leaf::Symbol(symbol) => symbol.unit(),
+                        Leaf::Constant(constant) => constant.quantity().unit(),
+                        Leaf::Quantity(quantity) => quantity.unit(),
+                    },
+                    Operand::Matrix(_) => todo!(),
+                    Operand::Operation(op) => match op {
+                        Operation::Add([a, b])
+                        | Operation::Min([a, b])
+                        | Operation::Max([a, b]) => {
+                            let a = a.clone()?;
+                            let b = b.clone()?;
+
+                            if a != b {
+                                return Err(DimensionalError::IncompatibleSum {
+                                    expr: self.to_string(),
+                                });
+                            }
+
+                            a
+                        }
+                        Operation::Mul([a, b]) => (a.clone())? * (b.clone())?,
+                        Operation::Sin(x)
+                        | Operation::Cos(x)
+                        | Operation::Tan(x)
+                        | Operation::Asin(x)
+                        | Operation::Acos(x)
+                        | Operation::Atan(x)
+                        | Operation::Sinh(x)
+                        | Operation::Cosh(x)
+                        | Operation::Tanh(x)
+                        | Operation::Asinh(x)
+                        | Operation::Acosh(x)
+                        | Operation::Atanh(x) => {
+                            let x = x.clone()?;
+
+                            if x != UNITLESS {
+                                return Err(
+                                    DimensionalError::DimensionedTranscendental {
+                                        expr: self.to_string(),
+                                    },
+                                );
+                            }
+
+                            x
+                        }
+                        Operation::Atan2 { x, y } => {
+                            let x = x.clone()?;
+                            let y = y.clone()?;
+
+                            if x != y {
+                                return Err(
+                                    DimensionalError::DimensionedTranscendental {
+                                        expr: self.to_string(),
+                                    },
+                                );
+                            }
+
+                            x
+                        },
+                        Operation::Arg(_) => todo!(),
+                        Operation::Conj(_) => todo!(),
+                        Operation::Real(_) => todo!(),
+                        Operation::Imag(_) => todo!(),
+                        Operation::Norm(_) => todo!(),
+                        Operation::Sign(_) => todo!(),
+                        Operation::Pow { base, exp } => todo!(),
+                        Operation::Log { base, arg } => todo!(),
+                        Operation::Transpose(_) => todo!(),
+                        Operation::Det(_) => todo!(),
+                        Operation::Rank(_) => todo!(),
+                        Operation::Trace(_) => todo!(),
+                        Operation::Index { tensor, at } => todo!(),
+                        Operation::Conditional { cond, pass, fail } => todo!(),
+                    },
+                    Operand::Wildcard(_) => unreachable!(),
+                })
+            },
+            |_, _, _| (),
+        )
     }
 }
 

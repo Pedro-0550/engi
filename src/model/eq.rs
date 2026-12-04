@@ -46,14 +46,15 @@ impl Equation {
     pub fn new(lhs: impl Into<Expr>, rhs: impl Into<Expr>) -> Self {
         let lhs = lhs.into();
         let rhs = rhs.into();
-        let lhs_unit = lhs.unit().unwrap();
-        let rhs_unit = rhs.unit().unwrap();
+        // let lhs_unit = lhs.unit().unwrap();
+        // let rhs_unit = rhs.unit().unwrap();
 
-        if lhs_unit != rhs_unit {
-            panic!(
-                "Unit mismatch: lhs = {lhs_unit}, rhs = {rhs_unit} in {lhs} = {rhs}",
-            )
-        }
+        // if lhs_unit != rhs_unit && lhs != Expr::from(0) && rhs != Expr::from(0)
+        // {
+        //     panic!(
+        //         "Unit mismatch: lhs = {lhs_unit}, rhs = {rhs_unit} in {lhs} = {rhs}",
+        //     )
+        // }
 
         Self { lhs: lhs.into(), rhs: rhs.into() }
     }

@@ -2,16 +2,21 @@ use core::slice;
 use std::{
     array::{self},
     marker::PhantomData,
+    mem,
     ops::{Add, Deref, Div, Index, Mul, Neg, Sub},
 };
 
+use engi_macros::relation;
 use itertools::Itertools;
 use ordered_float::Pow;
 
 use crate::{
     core::{indexed::Size, util::impl_op_permutations},
     expr::Expr,
-    model::{Connector, ConnectorBuilder, Variable, VariableBuilder},
+    model::{
+        Connector, ConnectorBuilder, Model, ModelBuilder, Setup, Variable,
+        VariableBuilder, eq::Equation,
+    },
     unit::Quantity,
 };
 
@@ -212,6 +217,7 @@ impl<'s, S> Stateful<VariableBuilder<'s>, S>
 where
     S: States,
 {
+    /// Adds the provided bind to all states of this variable
     pub fn bind(&self, expr: impl Into<Expr>) {
         let expr = expr.into();
         for state in self.states.iter() {
@@ -219,11 +225,27 @@ where
         }
     }
 
+    /// Adds the provided guess to all states of this variable
     pub fn guess(&self, qty: impl Into<Quantity>) {
         let qty = qty.into();
 
         for state in self.states.iter() {
             state.guess(qty.clone())
+        }
+    }
+
+    /// Forces all states of this variable to have the same value, without specifying what it should be
+    pub fn equalize(&self) {
+        let mut iter = self.states.iter();
+        let Some(first) = iter.next() else {
+            return;
+        };
+        let first_var = first.variable();
+
+        for state in iter {
+            let mut model = state.system.model_mut(&state.id.path);
+            let var = model.variables[state.id.idx];
+            model.equations.push(Equation::new(first_var, var));
         }
     }
 }
@@ -234,6 +256,7 @@ impl<'s, S> Stateful<ConnectorBuilder<'s>, S>
 where
     S: States,
 {
+    /// Adds the provided bind to all states of this variable
     pub fn bind(&self, expr: impl Into<Expr>) {
         let expr = expr.into();
         for state in self.states.iter() {
@@ -241,6 +264,7 @@ where
         }
     }
 
+    /// Adds the provided guess to all states of this connector
     pub fn guess(&self, qty: impl Into<Quantity>) {
         let qty = qty.into();
 
@@ -248,9 +272,34 @@ where
             state.guess(qty.clone())
         }
     }
+
+    /// Forces all states of this connector to have the same value, without specifying what it should be
+    pub fn equalize(&self) {
+        let mut iter = self.states.iter();
+        let Some(first) = iter.next() else {
+            return;
+        };
+
+        for state in iter {
+            state.bind(first)
+        }
+    }
 }
 
 impl Stateable for ConnectorBuilder<'_> {}
+
+impl<'s, S, B> Stateful<B, S>
+where
+    S: States,
+    B: ModelBuilder + Stateable,
+{
+    /// Binds the provided template to all states of this model
+    pub fn bind(&self, t: &<B::Builds as Model>::Template) {
+        for state in self.states.iter() {
+            state.bind(t)
+        }
+    }
+}
 
 /* -------------------------------------------------------------------------- */
 

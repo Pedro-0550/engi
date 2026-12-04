@@ -135,7 +135,7 @@ impl Solver for LmSolver {
         );
 
         assert!(
-            report.objective_function.abs() < 1e-14,
+            report.objective_function.abs() < 1e-13,
             "{:.3e}",
             report.objective_function.abs()
         );

@@ -165,9 +165,11 @@ impl Pattern {
                     Operand::Operation(op) => {
                         Operand::Operation(op.map(|o| **o, |c| **c))
                     }
-                    Operand::Wildcard(w) => return sub.bindings[w].expect(
-                        "Tried building a pattern with missing substitutions",
-                    ),
+                    Operand::Wildcard(w) => {
+                        return sub.bindings[w].expect(
+                            "Tried building a pattern with missing substitutions",
+                        );
+                    }
                 })
             },
             |into, _, c| into.dag.conditions.push(c.map(|o| **o, |c| **c)),

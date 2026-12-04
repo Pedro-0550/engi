@@ -924,7 +924,9 @@ impl Expr {
                             cond: _,
                             pass: _,
                             fail: _,
-                        } => todo!(),
+                        } => {
+                            todo!()
+                        }
                     },
                     Operand::Matrix(_) => todo!(),
                     Operand::Wildcard(never) => never, // ! never occurs

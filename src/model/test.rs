@@ -5,7 +5,7 @@ use crate::{
     expr::{exp, real},
     model::{
         Condition, Connector, InterfaceArrayExt, InterfaceBuilder, Model,
-        ModelSolution, Relations, System, Variable,
+        ModelSolution, Relations, Setup, System, Variable,
         eq::{Constraint, Equation},
         solve::lm::LmSolver,
     },

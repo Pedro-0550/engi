@@ -259,8 +259,16 @@ impl Quantity {
     }
 
     pub fn log(self, base: Quantity) -> Quantity {
-        assert_eq!(base.1, UNITLESS, "Log base must be unitless");
-        assert_eq!(self.1, UNITLESS, "Log arg must be unitless");
+        assert_eq!(
+            base.1.dimension().unwrap(),
+            Dimension::DIMENSIONLESS,
+            "Log base must be dimensionless"
+        );
+        assert_eq!(
+            self.1.dimension().unwrap(),
+            Dimension::DIMENSIONLESS,
+            "Log arg must be dimensionless"
+        );
 
         (self.0.ln() / base.0.ln()) * UNITLESS
     }

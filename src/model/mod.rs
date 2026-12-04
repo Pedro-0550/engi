@@ -1,6 +1,6 @@
 use core::panic;
 use std::{
-    cell::{Ref, RefCell},
+    cell::{Ref, RefCell, RefMut},
     collections::HashSet,
     fmt::Debug,
     hash::Hash,
@@ -189,7 +189,7 @@ pub struct InterfaceCursor {
 pub trait ModelTemplate: Default + Clone {}
 
 pub trait ModelBuilder {
-    type Builds: Model;
+    type Builds: Model + Setup;
 
     fn bind(&self, template: &<Self::Builds as Model>::Template);
     fn path(&self) -> &ModelPath;
@@ -204,6 +204,21 @@ pub trait Model {
     fn builder<'s>(path: ModelPath, system: &'s System) -> Self::Builder<'s>;
 
     fn assemble(self) -> AssembledModel;
+}
+
+/// The setup trait allows you to attach initialization logic to a Model, by giving you access to the builder before its returned in [`System::add`]
+///
+/// You should use this to connect internal interfaces or equalize stateful variables.
+///
+/// It is not recommended to use this for binding values, such logic should be reserved to wherever you construct the system.
+///
+/// For now you need #[feature(min_specialization)] in order to implement it, because of the default blanket impl to remove empty impl boilerplate.
+pub trait Setup: Model {
+    fn setup(b: &Self::Builder<'_>);
+}
+
+impl<M: Model> Setup for M {
+    default fn setup(b: &Self::Builder<'_>) {}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -461,13 +476,20 @@ impl System {
         Self::default()
     }
 
-    pub fn add<'s, M: Model>(&'s self, model: M) -> M::Builder<'s> {
+    pub fn add<'s, M: Model + Setup>(&'s self, model: M) -> M::Builder<'s> {
         let assembled = model.assemble();
-        let mut models = self.models.borrow_mut();
-        let assembled_path = ModelPath(vec![models.len()]);
-        models.push(assembled);
+        let assembled_path = {
+            let mut models = self.models.borrow_mut();
+            let assembled_path = ModelPath(vec![models.len()]);
+            models.push(assembled);
+            assembled_path
+        };
 
-        M::builder(assembled_path, self)
+        let builder = M::builder(assembled_path, self);
+
+        M::setup(&builder);
+
+        builder
     }
 
     pub fn model<'s>(&'s self, path: &ModelPath) -> Ref<'s, AssembledModel> {
@@ -479,5 +501,19 @@ impl System {
         }
 
         Ref::map(current, |c| &c[*iter.next().unwrap()])
+    }
+
+    pub fn model_mut<'s>(
+        &'s self,
+        path: &ModelPath,
+    ) -> RefMut<'s, AssembledModel> {
+        let mut current = self.models.borrow_mut();
+        let mut iter = path.0.iter();
+
+        for component in iter.by_ref().take(path.0.len() - 1) {
+            current = RefMut::map(current, |c| &mut c[*component].submodels);
+        }
+
+        RefMut::map(current, |c| &mut c[*iter.next().unwrap()])
     }
 }

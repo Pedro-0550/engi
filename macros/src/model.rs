@@ -447,6 +447,7 @@ fn emit_model_impl(m: &Model) -> TokenStream {
         match f {
             ModelField::Submodel(f) => quote! {
                 let builder = <#{&f.ty} as engi::model::Model>::builder(path.with(&[cursor.submodel]), system);
+                <#{&f.ty} as engi::model::Setup>::setup(&builder);
                 cursor.submodel += 1;
                 builder
             },
