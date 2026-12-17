@@ -9,13 +9,14 @@ use std::{
 use approx::RelativeEq;
 use derive_more::IsVariant;
 use nalgebra::DMatrix;
+use noisy_float::types::{N64, n64};
 // use faer::{Mat, Scale, linalg::solvers::DenseSolveCore};
 // use float_eq::{FloatEq, float_eq};
 use num::{
     Complex, Float, Zero,
     complex::{Complex64, ComplexFloat, c64},
+    pow::Pow,
 };
-use ordered_float::{OrderedFloat, Pow};
 
 // use ordered_float::OrderedFloat;
 use crate::{
@@ -56,7 +57,6 @@ where
 pub enum Value {
     Matrix(Arc<DMatrix<Complex64>>),
     Scalar(Complex64),
-    // Tuple(Arc<[Value]>),
 }
 
 impl_as_variant!(Value, [Matrix => Arc<DMatrix<Complex64>>, Scalar => Complex64]);
@@ -512,14 +512,14 @@ impl Hash for Value {
             Value::Matrix(mat) => {
                 for row in mat.row_iter() {
                     for el in row.iter() {
-                        OrderedFloat(el.re).hash(state);
-                        OrderedFloat(el.im).hash(state);
+                        n64(el.re).hash(state);
+                        n64(el.im).hash(state);
                     }
                 }
             }
             Value::Scalar(s) => {
-                OrderedFloat(s.re).hash(state);
-                OrderedFloat(s.im).hash(state);
+                n64(s.re).hash(state);
+                n64(s.im).hash(state);
             }
         }
     }

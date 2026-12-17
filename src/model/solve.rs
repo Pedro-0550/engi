@@ -136,10 +136,18 @@ impl System {
         let compiled = self.clone().compile();
 
         for mut block in compiled.blocks.into_iter().rev() {
+            println!("Working block: [");
+            for eq in &block {
+                println!("   {eq}");
+            }
+            println!("]");
+
             let bindings = knowns
                 .iter()
                 .map(|(var, val)| (var.0, val.clone().into()))
                 .collect();
+
+            println!("simplifying");
 
             block.retain_mut(|resid| {
                 if let Some(subbed) = resid.substituted(&bindings) {
@@ -150,6 +158,8 @@ impl System {
             });
 
             if block.is_empty() {
+                println!("empty");
+
                 continue;
             }
 
@@ -162,8 +172,12 @@ impl System {
                 panic!("This should never happen")
             }
 
+            println!("solving");
+
             let solution = solver.solve(block, &guesses).unwrap();
             knowns.extend(solution);
+
+            println!("done");
 
             // propagate solutions over equality connectors
             for (a, adj) in &*self.adjacency.borrow() {

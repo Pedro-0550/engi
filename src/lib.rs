@@ -17,6 +17,9 @@
 #![feature(slice_concat_trait)]
 #![feature(associated_type_defaults)]
 #![feature(temporary_niche_types)]
+#![feature(const_cmp)]
+#![feature(const_heap)]
+#![feature(derive_const)]
 #![warn(unused_crate_dependencies)]
 
 pub use tabled;

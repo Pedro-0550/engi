@@ -51,13 +51,16 @@ impl Solver for LmSolver {
         // constraints: Vec<Constraint>,
         guesses: &AHashMap<Variable, Value>,
     ) -> Result<Vec<(Variable, Value)>, Self::Error> {
+        println!("realizing");
         let realized_residuals = residuals
             .into_iter()
             .flat_map(|resid| resid.realize().unpack())
             .collect_vec();
 
-        let mut symbols =
-            realized_residuals.iter().flat_map(|eq| eq.symbols()).collect_vec();
+        let mut symbols = realized_residuals
+            .iter()
+            .flat_map(|resid| resid.expr().symbols())
+            .collect_vec();
 
         symbols.sort();
         symbols.dedup();
@@ -90,12 +93,16 @@ impl Solver for LmSolver {
             })
             .collect();
 
+        println!("scaling");
+
         let residuals = realized_residuals
             .into_iter()
             .map(|resid| {
                 resid.substituted(&scale_bindings).unwrap_or(resid).simplified()
             })
             .collect_vec();
+
+        println!("diffing");
 
         let jacobian: Vec<_> = residuals
             .par_iter()
@@ -107,6 +114,8 @@ impl Solver for LmSolver {
                 rows
             })
             .collect();
+
+        println!("compiling");
 
         let compiled_residuals: Vec<_> = residuals
             .clone()
@@ -125,7 +134,7 @@ impl Solver for LmSolver {
             .with_xtol(1e-14)
             .with_gtol(1e-5)
             .with_patience(10000)
-            .with_scale_diag(true)
+            .with_scale_diag(false)
             .minimize(problem);
 
         assert!(
@@ -196,8 +205,7 @@ impl LeastSquaresProblem<f64, Dyn, Dyn> for LmProblem {
 
     fn residuals(&self) -> Option<DVector<f64>> {
         let f = self.evaluate();
-        // println!("x -> {}", self.params());
-        // println!("f(x) -> {f}");
+        println!("|f(x)| -> {}", f.norm());
 
         Some(f)
     }

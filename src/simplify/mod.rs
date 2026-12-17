@@ -347,9 +347,9 @@ impl EquivalencyGraph {
 
         const BASE_BAN: usize = 10;
 
-        const CLASS_LIMIT: usize = 1000;
-        const MATCH_LIMIT: usize = 100;
-        const ITER_LIMIT: usize = 100;
+        const CLASS_LIMIT: usize = 500;
+        const MATCH_LIMIT: usize = 50;
+        const ITER_LIMIT: usize = 20;
 
         struct RuleState<'p> {
             program: Program,

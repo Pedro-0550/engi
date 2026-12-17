@@ -8,7 +8,7 @@ use bon::Builder;
 
 use crate::{
     core::consed::{ConcurrentConsed, Consed},
-    expr::{domain::Domain, shape::Shape},
+    expr::shape::Shape,
     id,
     symbol::symbol_builder::IsComplete,
     unit::{Unit, defs::UNITLESS},
@@ -50,8 +50,6 @@ struct Meta {
     pub unit: Unit,
     #[builder(default = Shape::SCALAR)]
     pub shape: Shape,
-    #[builder(default = Domain::REAL)]
-    pub domain: Domain,
     #[builder(default = Realization::Primary)]
     pub realization: Realization,
 }
@@ -105,7 +103,6 @@ impl Symbol {
             desc: "",
             unit: UNITLESS,
             shape: Shape::SCALAR,
-            domain: Domain::COMPLEX,
             realization: Realization::Primary,
         });
 
@@ -121,7 +118,6 @@ impl Symbol {
                     desc: format!("{} (imag part)", self.desc()).leak(),
                     unit: self.unit(),
                     shape: self.shape(),
-                    domain: Domain::IMAG,
                     realization: Realization::Imag(self),
                 });
 
@@ -141,7 +137,6 @@ impl Symbol {
                     desc: format!("{} (real part)", self.desc()).leak(),
                     unit: self.unit(),
                     shape: self.shape(),
-                    domain: Domain::REAL,
                     realization: Realization::Real(self),
                 });
 
@@ -182,10 +177,6 @@ impl Symbol {
 
     pub fn desc(&self) -> &str {
         SYMBOLS.con_get(self.0).expect("invalid symbol id").desc
-    }
-
-    pub fn domain(&self) -> Domain {
-        SYMBOLS.con_get(self.0).expect("invalid symbol id").domain
     }
 }
 

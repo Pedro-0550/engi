@@ -7,8 +7,10 @@ use std::{
 
 use cranelift::codegen::gimli::write::UnitId;
 use itertools::Itertools;
-use num::{One, Rational, Signed, ToPrimitive, Zero, rational::Ratio};
-use ordered_float::{OrderedFloat, Pow};
+use noisy_float::types::{N64, n64};
+use num::{
+    Float, One, Rational, Signed, ToPrimitive, Zero, pow::Pow, rational::Ratio,
+};
 use thiserror::Error;
 
 use crate::{
@@ -121,7 +123,7 @@ pub enum Unit {
     Linear {
         symbol: &'static str,
         base: &'static Unit,
-        scale: OrderedFloat<f64>,
+        scale: N64,
     },
     /// Affine units are defined by an affine transformation on its base unit:
     /// `affine = (scale * base) + offset`
@@ -129,8 +131,8 @@ pub enum Unit {
     Affine {
         symbol: &'static str,
         base: &'static Unit,
-        offset: OrderedFloat<f64>,
-        scale: OrderedFloat<f64>,
+        offset: N64,
+        scale: N64,
     },
     /// Logarithmic units are defined by a log operation on its reference unit:
     /// `logarithmic = log(base, ref)`
@@ -139,7 +141,7 @@ pub enum Unit {
     Logarithmic {
         symbol: &'static str,
         reference: &'static Unit,
-        base: OrderedFloat<f64>,
+        base: N64,
     },
     #[default]
     Unitless,
@@ -218,7 +220,7 @@ impl Quantity {
         loop {
             let normalized = match current_unit {
                 Unit::Linear { base, scale, .. } => {
-                    current_val *= scale.0;
+                    current_val *= scale.raw();
                     *base
                 }
                 Unit::Composed(id) => {
@@ -226,20 +228,21 @@ impl Quantity {
                     for (unit, exp) in &mut terms {
                         if let Unit::Linear { base, scale, .. } = *unit {
                             *unit = *base;
-                            current_val *= scale.pow(exp.to_f64().unwrap()).0;
+                            current_val *=
+                                scale.raw().powf(exp.to_f64().unwrap());
                         }
                     }
 
                     Unit::new_composition(terms)
                 }
                 Unit::Logarithmic { reference, base, .. } => {
-                    current_val = base.0.pow(current_val);
+                    current_val = base.raw().pow(current_val);
 
                     *reference
                 }
                 Unit::Affine { base, offset, scale, .. } => {
-                    current_val *= scale.0;
-                    current_val += offset.0;
+                    current_val *= scale.raw();
+                    current_val += offset.raw();
                     *base
                 }
                 _ => current_unit,
@@ -306,12 +309,12 @@ impl Quantity {
                 Unit::Base { symbol, dimension } => Some(Unit::Linear {
                     symbol: format!("{}{}", prefix, symbol).leak(),
                     base: Box::leak(Box::new(unit)),
-                    scale: OrderedFloat(scale),
+                    scale: n64(scale),
                 }),
                 Unit::Derived { symbol, base } => Some(Unit::Linear {
                     symbol: format!("{}{}", prefix, symbol).leak(),
                     base: Box::leak(Box::new(unit)),
-                    scale: OrderedFloat(scale),
+                    scale: n64(scale),
                 }),
                 Unit::Composed(composition_id) => {
                     let mut comp =
@@ -333,7 +336,7 @@ impl Quantity {
                         symbol: format!("{}{}", prefix, symbol).leak(),
                         // TODO: as obvious, this is terrible. We want refcounted units probably
                         base: Box::leak(Box::new(unit)),
-                        scale: OrderedFloat(scale * prev.0),
+                        scale: n64(scale) * prev,
                     })
                 }
                 Unit::Affine { symbol, base, offset, scale } => return None,

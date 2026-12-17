@@ -1,4 +1,4 @@
-use ordered_float::Pow;
+use num::pow::Pow;
 
 use crate::simplify::pattern::{
     Condition, Rule, Wildcard, acos, acosh, asin, asinh, atan, atanh, cos,

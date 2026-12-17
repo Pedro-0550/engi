@@ -8,7 +8,7 @@ use std::{
 
 use engi_macros::relation;
 use itertools::Itertools;
-use ordered_float::Pow;
+use num::pow::Pow;
 
 use crate::{
     core::{indexed::Size, util::impl_op_permutations},

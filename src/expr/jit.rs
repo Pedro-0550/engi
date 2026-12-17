@@ -87,7 +87,11 @@ impl Realized {
 
         let Realized { re: re_expr, im: im_expr } = self;
 
-        let mut args = re_expr.symbols().chain(im_expr.symbols()).collect_vec();
+        let mut args = re_expr
+            .expr()
+            .symbols()
+            .chain(im_expr.expr().symbols())
+            .collect_vec();
         args.sort();
         args.dedup();
 
@@ -196,8 +200,8 @@ impl Realized {
         }
 
         let (re, im) = (
-            compile_realized_expr(&re_expr, &symbols, &mut bcx, &fns),
-            compile_realized_expr(&im_expr, &symbols, &mut bcx, &fns),
+            compile_realized_expr(&re_expr.expr(), &symbols, &mut bcx, &fns),
+            compile_realized_expr(&im_expr.expr(), &symbols, &mut bcx, &fns),
         );
 
         bcx.ins().store(MemFlagsData::trusted(), re, output_ptr, 0);
