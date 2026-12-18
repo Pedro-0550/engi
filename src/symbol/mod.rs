@@ -50,8 +50,8 @@ struct Meta {
     pub unit: Unit,
     #[builder(default = Shape::SCALAR)]
     pub shape: Shape,
-    #[builder(default = Realization::Primary)]
-    pub realization: Realization,
+    // #[builder(default = Realization::Primary)]
+    // pub realization: Realization,
 }
 
 #[derive(PartialEq, Clone, Debug, Copy, Hash, Eq, PartialOrd, Ord)]
@@ -68,15 +68,15 @@ macro_rules! symbols {
 
 /* ---------------------------------- ENUMS --------------------------------- */
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
-pub enum Realization {
-    /// Symbol is not realized
-    Primary,
-    /// Symbol is real part of another symbol
-    Real(Symbol),
-    /// Symbol is imaginary part of another symbol
-    Imag(Symbol),
-}
+// #[derive(Clone, Copy, Hash, PartialEq, Eq)]
+// pub enum Realization {
+//     /// Symbol is not realized
+//     Primary,
+//     /// Symbol is real part of another symbol
+//     Real(Symbol),
+//     /// Symbol is imaginary part of another symbol
+//     Imag(Symbol),
+// }
 
 /* ---------------------------------- IMPLS --------------------------------- */
 
@@ -103,65 +103,65 @@ impl Symbol {
             desc: "",
             unit: UNITLESS,
             shape: Shape::SCALAR,
-            realization: Realization::Primary,
+            // realization: Realization::Primary,
         });
 
         Symbol(id)
     }
 
-    /// Splits off an imaginary part from this symbol. Returns itself if its already an imag part, or None if its a real part.
-    pub fn imag(self) -> Option<Self> {
-        match self.realization() {
-            Realization::Primary => {
-                let id = SYMBOLS.insert(Meta {
-                    name: format!("Im{{{}}}", self.name()).leak(),
-                    desc: format!("{} (imag part)", self.desc()).leak(),
-                    unit: self.unit(),
-                    shape: self.shape(),
-                    realization: Realization::Imag(self),
-                });
+    //     /// Splits off an imaginary part from this symbol. Returns itself if its already an imag part, or None if its a real part.
+    //     pub fn imag(self) -> Option<Self> {
+    //         match self.realization() {
+    //             Realization::Primary => {
+    //                 let id = SYMBOLS.insert(Meta {
+    //                     name: format!("Im{{{}}}", self.name()).leak(),
+    //                     desc: format!("{} (imag part)", self.desc()).leak(),
+    //                     unit: self.unit(),
+    //                     shape: self.shape(),
+    //                     realization: Realization::Imag(self),
+    //                 });
+    //
+    //                 Some(Symbol(id))
+    //             }
+    //             Realization::Real(_symbol) => None,
+    //             Realization::Imag(_symbol) => Some(self),
+    //         }
+    //     }
+    //
+    //     /// Splits off a real part from this symbol. Returns itself if its already a real part, or None if its an imag part.
+    //     pub fn real(self) -> Option<Self> {
+    //         match self.realization() {
+    //             Realization::Primary => {
+    //                 let id = SYMBOLS.insert(Meta {
+    //                     name: format!("Re{{{}}}", self.name()).leak(),
+    //                     desc: format!("{} (real part)", self.desc()).leak(),
+    //                     unit: self.unit(),
+    //                     shape: self.shape(),
+    //                     realization: Realization::Real(self),
+    //                 });
+    //
+    //                 Some(Symbol(id))
+    //             }
+    //             Realization::Real(_symbol) => Some(self),
+    //             Realization::Imag(_symbol) => None,
+    //         }
+    //     }
 
-                Some(Symbol(id))
-            }
-            Realization::Real(_symbol) => None,
-            Realization::Imag(_symbol) => Some(self),
-        }
-    }
-
-    /// Splits off a real part from this symbol. Returns itself if its already a real part, or None if its an imag part.
-    pub fn real(self) -> Option<Self> {
-        match self.realization() {
-            Realization::Primary => {
-                let id = SYMBOLS.insert(Meta {
-                    name: format!("Re{{{}}}", self.name()).leak(),
-                    desc: format!("{} (real part)", self.desc()).leak(),
-                    unit: self.unit(),
-                    shape: self.shape(),
-                    realization: Realization::Real(self),
-                });
-
-                Some(Symbol(id))
-            }
-            Realization::Real(_symbol) => Some(self),
-            Realization::Imag(_symbol) => None,
-        }
-    }
-
-    /// If this symbol is a realization of another symbol, return that, otherwise None.
-    pub fn as_primary(self) -> Option<Self> {
-        match SYMBOLS.con_get(self.0).expect("invalid symbol id").realization {
-            Realization::Primary => None,
-            Realization::Real(symbol) | Realization::Imag(symbol) => {
-                Some(symbol)
-            }
-        }
-    }
+    // /// If this symbol is a realization of another symbol, return that, otherwise None.
+    // pub fn as_primary(self) -> Option<Self> {
+    //     match SYMBOLS.con_get(self.0).expect("invalid symbol id").realization {
+    //         Realization::Primary => None,
+    //         Realization::Real(symbol) | Realization::Imag(symbol) => {
+    //             Some(symbol)
+    //         }
+    //     }
+    // }
 
     /* -------------------------------------------------------------------------- */
 
-    pub fn realization(self) -> Realization {
-        SYMBOLS.con_get(self.0).expect("invalid symbol id").realization
-    }
+    // pub fn realization(self) -> Realization {
+    //     SYMBOLS.con_get(self.0).expect("invalid symbol id").realization
+    // }
 
     pub fn name(&self) -> &str {
         SYMBOLS.con_get(self.0).expect("invalid symbol id").name

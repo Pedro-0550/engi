@@ -305,8 +305,12 @@ impl Expr {
 
         let mut dz_expr = Expr::new();
         let mut dz_conj_expr = Expr::new();
-        dz_expr.set_root(dz_expr.import(&working, dz));
-        dz_conj_expr.set_root(dz_conj_expr.import(&working, dz_conj));
+
+        let dz_root = dz_expr.import(&working, dz);
+        dz_expr.set_root(dz_root);
+
+        let dz_conj_root = dz_conj_expr.import(&working, dz_conj);
+        dz_conj_expr.set_root(dz_conj_root);
 
         Wirtinger { dz: dz_expr, dz_conj: dz_conj_expr }
     }

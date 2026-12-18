@@ -24,17 +24,14 @@ use crate::{
         Expr, Operand,
         dag::{Leaf, Operation},
     },
-    symbol::{
-        Realization::{self},
-        Symbol,
-    },
+    symbol::Symbol,
 };
 
 /* -------------------------------------------------------------------------- */
 
 pub struct CompiledExpr {
     // Safety: this pointer is valid as long as JITModule is still alive
-    func: unsafe extern "C" fn(*const Complex64, *mut Complex64),
+    func: unsafe extern "C" fn(*const f64, *mut f64),
     args: Vec<Symbol>,
     // We need to keep module alive for as long as the
     // compiled expr, otherwise the JIT memory is dropped
@@ -85,13 +82,7 @@ impl Expr {
         ctx.func.signature = eval_sig;
         ctx.func.name = UserFuncName::user(0, eval_func.as_u32());
 
-        let Realized { re: re_expr, im: im_expr } = self;
-
-        let mut args = re_expr
-            .expr()
-            .symbols()
-            .chain(im_expr.expr().symbols())
-            .collect_vec();
+        let mut args = self.symbols().collect_vec();
         args.sort();
         args.dedup();
 
@@ -111,98 +102,101 @@ impl Expr {
             .map(|(i, s)| {
                 (
                     *s,
-                    bcx.ins().load(
-                        F64,
-                        MemFlagsData::new().with_aligned(),
-                        symbols_ptr,
-                        (i * 8) as i32,
+                    (
+                        bcx.ins().load(
+                            F64,
+                            MemFlagsData::new().with_aligned(),
+                            symbols_ptr,
+                            (i * 16) as i32,
+                        ),
+                        bcx.ins().load(
+                            F64,
+                            MemFlagsData::new().with_aligned(),
+                            symbols_ptr,
+                            (i * 16 + 8) as i32,
+                        ),
                     ),
                 )
             })
             .collect();
 
-        fn compile_realized_expr(
-            expr: &Expr,
-            symbols: &AHashMap<Symbol, Value>,
-            bcx: &mut FunctionBuilder<'_>,
-            funcs: &MathFns,
-        ) -> Value {
-            expr.fold(bcx, |bcx, _, folded| match folded {
-                Operand::Leaf(leaf) => match leaf {
-                    Leaf::Symbol(symbol) => {
-                        symbols.get(symbol).copied().unwrap()
-                    }
-                    Leaf::Constant(constant) => {
-                        let qty = constant
-                            .quantity()
-                            .value()
-                            .clone()
-                            .into_scalar()
-                            .unwrap();
+        let (re, im) = self.fold(&mut bcx, |bcx, _, folded| match folded {
+            Operand::Leaf(leaf) => match leaf {
+                Leaf::Symbol(symbol) => {
+                    symbols.get(symbol).copied().unwrap()
+                }
+                Leaf::Constant(constant) => {
+                    let qty = constant
+                        .quantity()
+                        .value()
+                        .clone()
+                        .into_scalar()
+                        .unwrap();
 
-                        bcx.ins().f64const(qty.re)
-                    }
-                    Leaf::Quantity(quantity) => {
-                        let qty = quantity
-                            .clone()
-                            .value()
-                            .clone()
-                            .into_scalar()
-                            .unwrap();
-                        bcx.ins().f64const(qty.re)
-                    }
+                    (bcx.ins().f64const(qty.re), bcx.ins().f64const(qty.im))
+                }
+                Leaf::Quantity(quantity) => {
+                    let qty = quantity
+                        .clone()
+                        .value()
+                        .clone()
+                        .into_scalar()
+                        .unwrap();
+                    (bcx.ins().f64const(qty.re), bcx.ins().f64const(qty.im))
+                }
+            },
+            Operand::Matrix(_) => panic!(
+                "Only scalar expressions can be compiled.
+                The fact a matrix is present here indicates a soundness issue in scalarize."
+            ),
+            Operand::Operation(operation) => match operation {
+                Operation::Add([(a_re, a_im), (b_re, b_im)]) => (bcx.ins().fadd(*a_re, *b_re), bcx.ins().fadd(*a_im, *b_im)),
+                Operation::Mul([(a_re, a_im), (b_re, b_im)]) => {
+                    let ac = bcx.ins().fmul(*a_re, *b_re);
+                    let bd = bcx.ins().fmul(*a_im, *b_im);
+
+                    let ad = bcx.ins().fmul(*a_re, *b_im);
+                    let bc = bcx.ins().fmul(*a_im, *b_re);
+
+                    (bcx.ins().fsub(ac, bd), bcx.ins().fadd(ad, bc))
                 },
-                Operand::Matrix(_) => panic!(
-                    "Only scalar expressions can be compiled.
-                    The fact a matrix is present here indicates a soundness issue in scalarize."
-                ),
-                Operand::Operation(operation) => match operation {
-                    Operation::Add([a, b]) => bcx.ins().fadd(*a, *b),
-                    Operation::Mul([a, b]) => bcx.ins().fmul(*a, *b),
-                    Operation::Min([a, b]) => bcx.ins().fmin(*a, *b),
-                    Operation::Max([a, b]) => bcx.ins().fmax(*a, *b),
-                    Operation::Sin(v) => funcs.sin(bcx, *v),
-                    Operation::Cos(v) => funcs.cos(bcx, *v),
-                    Operation::Tan(v) => funcs.tan(bcx, *v),
-                    Operation::Asin(v) => funcs.asin(bcx, *v),
-                    Operation::Acos(v) => funcs.acos(bcx, *v),
-                    Operation::Atan(v) => funcs.atan(bcx, *v),
-                    Operation::Sinh(v) => funcs.sinh(bcx, *v),
-                    Operation::Cosh(v) => funcs.cosh(bcx, *v),
-                    Operation::Tanh(v) => funcs.tanh(bcx, *v),
-                    Operation::Asinh(v) => funcs.asinh(bcx, *v),
-                    Operation::Acosh(v) => funcs.acosh(bcx, *v),
-                    Operation::Atanh(v) => funcs.atanh(bcx, *v),
-                    Operation::Arg(_) => todo!(),
-                    Operation::Conj(v) =>* v,
-                    Operation::Norm(v) => funcs.abs(bcx, *v),
-                    Operation::Sign(v) => funcs.signum(bcx, *v),
-                    Operation::Real(v) => *v,
-                    Operation::Imag(_) => bcx.ins().f64const(0.0),
-                    Operation::Pow { base, exp } => funcs.powf(bcx, *base, *exp),
-                    Operation::Log { base, arg } => {
-                        let a = funcs.ln(bcx, *arg);
-                        let b = funcs.ln(bcx, *base);
-
-                        bcx.ins().fdiv(a, b)
-                    }
-                    Operation::Atan2 { x, y } => funcs.atan2(bcx, *y, *x),
-                    Operation::Transpose(_) => todo!(),
-                    Operation::Det(_) => todo!(),
-                    Operation::Rank(_) => todo!(),
-                    Operation::Trace(_) => todo!(),
-                    Operation::Conditional { cond: _, pass: _, fail: _ } => {
-                        todo!()
-                    }
-                    Operation::Index { tensor, at } => todo!(),
-                },
-            }, |_bcx, _, _c| todo!())
-        }
-
-        let (re, im) = (
-            compile_realized_expr(&re_expr.expr(), &symbols, &mut bcx, &fns),
-            compile_realized_expr(&im_expr.expr(), &symbols, &mut bcx, &fns),
-        );
+                Operation::Min([(a_re, a_im), (b_re, b_im)]) => (bcx.ins().fmin(*a_re, *b_re), bcx.ins().fmin(*a_im, *b_im)),
+                Operation::Max([(a_re, a_im), (b_re, b_im)]) => (bcx.ins().fmax(*a_re, *b_re), bcx.ins().fmax(*a_im, *b_im)),
+                Operation::Sin((re, im)) => fns.sin(bcx, *re, *im),
+                Operation::Cos((re, im)) => fns.cos(bcx, *re, *im),
+                Operation::Tan((re, im)) => fns.tan(bcx, *re, *im),
+                Operation::Asin((re, im)) => fns.asin(bcx, *re, *im),
+                Operation::Acos((re, im)) => fns.acos(bcx, *re, *im),
+                Operation::Atan((re, im)) => fns.atan(bcx, *re, *im),
+                Operation::Sinh((re, im)) => fns.sinh(bcx, *re, *im),
+                Operation::Cosh((re, im)) => fns.cosh(bcx, *re, *im),
+                Operation::Tanh((re, im)) => fns.tanh(bcx, *re, *im),
+                Operation::Asinh((re, im)) => fns.asinh(bcx, *re, *im),
+                Operation::Acosh((re, im)) => fns.acosh(bcx, *re, *im),
+                Operation::Atanh((re, im)) => fns.atanh(bcx, *re, *im),
+                Operation::Conj((re, im)) => (*re, bcx.ins().fneg(*im)),
+                Operation::Arg((re, im)) => (fns.arg(bcx, *re, *im), bcx.ins().f64const(0.0)),
+                Operation::Norm((re, im)) => (fns.norm(bcx, *re, *im), bcx.ins().f64const(0.0)),
+                Operation::Sign((re, im)) => todo!(),
+                Operation::Real((re, im)) => (*re, bcx.ins().f64const(0.0)),
+                Operation::Imag((re, im)) => (*im, bcx.ins().f64const(0.0)),
+                Operation::Pow { base: (base_re, base_im), exp: (exp_re, exp_im) } => fns.powc(bcx, *base_re, *base_im, *exp_re, *exp_im),
+                Operation::Log { base: (base_re, base_im), arg: (arg_re, arg_im) } => {
+                    let (a_re, a_im) = fns.ln(bcx, *arg_re, *arg_im);
+                    let (b_re, b_im) = fns.ln(bcx, *base_re, *base_im);
+                    fns.div(bcx, a_re, a_im, b_re, b_im)
+                }
+                Operation::Atan2 { x, y } => todo!(),
+                Operation::Transpose(_) => todo!(),
+                Operation::Det(_) => todo!(),
+                Operation::Rank(_) => todo!(),
+                Operation::Trace(_) => todo!(),
+                Operation::Conditional { cond: _, pass: _, fail: _ } => {
+                    todo!()
+                }
+                Operation::Index { tensor, at } => todo!(),
+            },
+        }, |_bcx, _, _c| todo!());
 
         bcx.ins().store(MemFlagsData::trusted(), re, output_ptr, 0);
         bcx.ins().store(
@@ -235,14 +229,7 @@ impl CompiledExpr {
         let assembled_args = self
             .args
             .iter()
-            .map(|s| {
-                let c = bindings.get(&s.as_primary().unwrap()).unwrap();
-                match s.realization() {
-                    Realization::Real(_) => c.re,
-                    Realization::Imag(_) => c.im,
-                    Realization::Primary => unreachable!(),
-                }
-            })
+            .flat_map(|s| [bindings[s].re, bindings[s].im])
             .collect_vec();
 
         let mut output = [0.0_f64; 2];
@@ -273,38 +260,88 @@ impl CompiledExpr {
 
 /* -------------------------------------------------------------------------- */
 
+use num::complex::c64;
+
 macro_rules! impl_math_fns {
-    ($($unary:ident),*; $($binary:ident),*) => {
+    ($($unary:ident),*; $($binary:ident),*; $($unary_to_r:ident),*) => {
         struct MathFns {
             $($unary: FuncRef,)*
+            $($unary_to_r: FuncRef,)*
             $($binary: FuncRef,)*
         }
-            $(unsafe extern "C" fn $unary(x: f64) -> f64 {
-                x.$unary()
+            $(unsafe extern "C" fn $unary(re: f64, im: f64) -> (f64, f64) {
+                let z = c64(re, im).$unary();
+                (z.re, z.im)
             })*
-            $(unsafe extern "C" fn $binary(a: f64, b: f64) -> f64 {
-                a.$binary(b)
+
+            $(unsafe extern "C" fn $unary_to_r(re: f64, im: f64) -> f64 {
+                let x = c64(re, im).$unary_to_r();
+                x
+            })*
+
+            $(unsafe extern "C" fn $binary(a_re: f64, a_im: f64, b_re: f64, b_im: f64) -> (f64, f64) {
+                let z = c64(a_re, a_im).$binary(c64(b_re, b_im));
+                (z.re, z.im)
             })*
 
 
         impl MathFns{
+            fn div(
+                &self,
+                bcx: &mut FunctionBuilder<'_>,
+                a_re: Value,
+                a_im: Value,
+                b_re: Value,
+                b_im: Value,
+            ) -> (Value, Value) {
+                let ac = bcx.ins().fmul(a_re, b_re);
+                let bd = bcx.ins().fmul(a_im, b_im);
+
+                let bc = bcx.ins().fmul(a_im, b_re);
+                let ad = bcx.ins().fmul(a_re, b_im);
+
+                let cc = bcx.ins().fmul(b_re, b_re);
+                let dd = bcx.ins().fmul(b_im, b_im);
+
+                let denom = bcx.ins().fadd(cc, dd);
+
+                let re_num = bcx.ins().fadd(ac, bd);
+                let im_num = bcx.ins().fsub(bc, ad);
+
+                (
+                    bcx.ins().fdiv(re_num, denom),
+                    bcx.ins().fdiv(im_num, denom),
+                )
+            }
+
             $(
-                fn $unary(&self, bcx: &mut FunctionBuilder<'_>, val: Value) -> Value {
-                    let call = bcx.ins().call(self.$unary, &[val]);
+                fn $unary(&self, bcx: &mut FunctionBuilder<'_>, re: Value, im: Value) -> (Value, Value) {
+                    let call = bcx.ins().call(self.$unary, &[re, im]);
+                    let z = bcx.inst_results(call);
+                    (z[0], z[1])
+                }
+            )*
+
+            $(
+                fn $unary_to_r(&self, bcx: &mut FunctionBuilder<'_>, re: Value, im: Value) -> Value {
+                    let call = bcx.ins().call(self.$unary_to_r, &[re, im]);
                     bcx.inst_results(call)[0]
                 }
             )*
 
             $(
-                fn $binary(&self, bcx: &mut FunctionBuilder<'_>, a: Value, b: Value) -> Value {
-                    let call = bcx.ins().call(self.$binary, &[a, b]);
-                    bcx.inst_results(call)[0]
+                fn $binary(&self, bcx: &mut FunctionBuilder<'_>, a_re: Value, a_im: Value, b_re: Value, b_im: Value) -> (Value, Value) {
+                    let call = bcx.ins().call(self.$binary, &[a_re, a_im, b_re, b_im]);
+                    let z = bcx.inst_results(call);
+                    (z[0], z[1])
                 }
             )*
 
 
             fn add_symbols(builder: &mut JITBuilder) {
                 $(builder.symbol(concat!("engi_", stringify!($unary)), $unary as *const u8);)*
+                $(builder.symbol(concat!("engi_", stringify!($unary_to_r)), $unary_to_r as *const u8);)*
+
                 $(builder.symbol(concat!("engi_", stringify!($binary)), $binary as *const u8);)*
             }
 
@@ -314,13 +351,25 @@ macro_rules! impl_math_fns {
                 let mut unary_sig = module.make_signature();
                 unary_sig.call_conv = default_call_conv;
                 unary_sig.params.push(AbiParam::new(F64));
+                unary_sig.params.push(AbiParam::new(F64));
+
+                unary_sig.returns.push(AbiParam::new(F64));
                 unary_sig.returns.push(AbiParam::new(F64));
 
                 let mut binary_sig = module.make_signature();
                 binary_sig.call_conv = default_call_conv;
                 binary_sig.params.push(AbiParam::new(F64));
                 binary_sig.params.push(AbiParam::new(F64));
+                binary_sig.params.push(AbiParam::new(F64));
+                binary_sig.params.push(AbiParam::new(F64));
                 binary_sig.returns.push(AbiParam::new(F64));
+                binary_sig.returns.push(AbiParam::new(F64));
+
+                let mut unary_to_r_sig = module.make_signature();
+                unary_to_r_sig.call_conv = default_call_conv;
+                unary_to_r_sig.params.push(AbiParam::new(F64));
+                unary_to_r_sig.params.push(AbiParam::new(F64));
+                unary_to_r_sig.returns.push(AbiParam::new(F64));
 
                 Self {
                     $(
@@ -331,6 +380,16 @@ macro_rules! impl_math_fns {
                         module.declare_func_in_func($unary, bcx.func)
                     },
                     )*
+
+                    $(
+                    $unary_to_r: {
+                        let $unary_to_r = module
+                            .declare_function(concat!("engi_", stringify!($unary_to_r)), Linkage::Import, &unary_to_r_sig)
+                            .unwrap();
+                        module.declare_func_in_func($unary_to_r, bcx.func)
+                    },
+                    )*
+
                     $(
                     $binary: {
                         let $binary = module
@@ -345,4 +404,4 @@ macro_rules! impl_math_fns {
     };
 }
 
-impl_math_fns!(sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, exp, ln, sqrt, abs, signum; powf, atan2);
+impl_math_fns!(sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, exp, ln, sqrt; powc; norm, arg);

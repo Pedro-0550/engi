@@ -2,7 +2,7 @@ use num::pow::Pow;
 
 use crate as engi;
 use crate::{
-    expr::{cos, cosh, domain::Real, ln, log, sin, sinh, tan},
+    expr::{cos, cosh, ln, log, sin, sinh, tan},
     symbols,
 };
 
@@ -18,7 +18,7 @@ fn diff() {
         + (x.pow(2) * y + x * y.pow(2) + 1.0)
             * log(x + y, x.pow(2) + y + 1.0)
             * tan(x * y);
-    let df_dx = f_of_xy.diff(x);
+    let wirtinger = f_of_xy.diff(x);
 
-    panic!("{}, {}", df_dx.expr(), df_dx.size());
+    panic!("{}, {}", wirtinger.dz, wirtinger.dz.size());
 }

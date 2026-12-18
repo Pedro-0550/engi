@@ -19,7 +19,7 @@ use crate::{
     core::value::{EQ_REL_TOL, Value},
     expr::{Expr, jit::CompiledExpr},
     model::{Variable, solve::Solver},
-    symbol::{Realization, Symbol},
+    symbol::Symbol,
 };
 
 /* --------------------------------- STRUCTS -------------------------------- */
