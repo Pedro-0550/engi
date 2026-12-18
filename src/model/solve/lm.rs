@@ -1,3 +1,4 @@
+// TODO : convert to wirtinger
 /* --------------------------------- TRAITS --------------------------------- */
 
 use std::fmt::Debug;
@@ -16,7 +17,7 @@ use rayon::iter::{
 
 use crate::{
     core::value::{EQ_REL_TOL, Value},
-    expr::{Expr, domain::Realized, jit::CompiledExpr},
+    expr::{Expr, jit::CompiledExpr},
     model::{Variable, solve::Solver},
     symbol::{Realization, Symbol},
 };
@@ -51,16 +52,14 @@ impl Solver for LmSolver {
         // constraints: Vec<Constraint>,
         guesses: &AHashMap<Variable, Value>,
     ) -> Result<Vec<(Variable, Value)>, Self::Error> {
-        println!("realizing");
-        let realized_residuals = residuals
-            .into_iter()
-            .flat_map(|resid| resid.realize().unpack())
-            .collect_vec();
+        // println!("realizing");
+        // let realized_residuals = residuals
+        //     .into_iter()
+        //     .flat_map(|resid| resid.realize().unpack())
+        //     .collect_vec();
 
-        let mut symbols = realized_residuals
-            .iter()
-            .flat_map(|resid| resid.expr().symbols())
-            .collect_vec();
+        let mut symbols =
+            residuals.iter().flat_map(|resid| resid.symbols()).collect_vec();
 
         symbols.sort();
         symbols.dedup();

@@ -23,7 +23,6 @@ use crate::{
             Condition, ConditionId, Dag, Leaf, LeafId, LeafKind, Matrix,
             Operation, OperationKind,
         },
-        domain::Domain,
         shape::Shape,
     },
     id,
@@ -83,7 +82,7 @@ pub struct Matchlist {
 
 #[derive(Clone)]
 pub struct Analysis {
-    domain: Domain,
+    // domain: Domain,
     shape: Shape,
     qty: Option<Quantity>,
 }
@@ -249,7 +248,7 @@ impl EquivalencyGraph {
             child_of: vec![],
             parent: Cell::new(next_id),
             analysis: Analysis {
-                domain: self.domain(op),
+                // domain: self.domain(op),
                 shape: self.shape(op),
                 qty: qty.clone(),
             },
@@ -974,24 +973,24 @@ impl EquivalencyGraph {
             .expect("interned leaf must be in its own class")
     }
 
-    fn domain(&self, op: Operand) -> Domain {
-        match op {
-            Operand::Leaf(l) => {
-                FoldedOperand::<Domain, ()>::Leaf(&self.dag.leaves[l]).domain()
-            }
-            Operand::Matrix(m) => FoldedOperand::<Domain, ()>::Matrix(
-                self.dag.matrices[m]
-                    .map(|el| &self.classes[*el].analysis.domain),
-            )
-            .domain(),
-            Operand::Operation(op) => FoldedOperand::<Domain, ()>::Operation(
-                self.dag.operations[op]
-                    .map(|o| &self.classes[*o].analysis.domain, |_| &()),
-            )
-            .domain(),
-            Operand::Wildcard(_) => unreachable!(),
-        }
-    }
+    // fn domain(&self, op: Operand) -> Domain {
+    //     match op {
+    //         Operand::Leaf(l) => {
+    //             FoldedOperand::<Domain, ()>::Leaf(&self.dag.leaves[l]).domain()
+    //         }
+    //         Operand::Matrix(m) => FoldedOperand::<Domain, ()>::Matrix(
+    //             self.dag.matrices[m]
+    //                 .map(|el| &self.classes[*el].analysis.domain),
+    //         )
+    //         .domain(),
+    //         Operand::Operation(op) => FoldedOperand::<Domain, ()>::Operation(
+    //             self.dag.operations[op]
+    //                 .map(|o| &self.classes[*o].analysis.domain, |_| &()),
+    //         )
+    //         .domain(),
+    //         Operand::Wildcard(_) => unreachable!(),
+    //     }
+    // }
 
     fn shape(&self, op: Operand) -> Shape {
         match op {

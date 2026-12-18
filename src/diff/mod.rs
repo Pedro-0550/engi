@@ -4,7 +4,6 @@ use crate::{
     expr::{
         Expr, Operand,
         dag::{Leaf, Operation},
-        domain::{Numeric, Real},
     },
     symbol::Symbol,
 };
@@ -14,14 +13,14 @@ use crate::{
 #[cfg(test)]
 mod test;
 
-/// Stores an expression's derivative w.r.t. a symbol and it's complex conjugate, which allows for non-holomorphic derivatives:
+/// A Wirtinger derivative. Stores the derivative of an expression 'f' w.r.t. a symbol 'z' and it's complex conjugate 'z_conj', which allows for non-holomorphic derivatives:
 /// https://en.wikipedia.org/wiki/Wirtinger_derivatives
 pub struct Wirtinger {
     dz: Expr,
     dz_conj: Expr,
 }
 
-impl Real {
+impl Expr {
     /// Takes the partial derivative of this expression, with respect to the given symbol.
     ///
     /// The derivative is simplified before being returned.
@@ -33,254 +32,282 @@ impl Real {
     /// assert_eq!(expr.diff(x), 2 * x);
     /// assert_eq!(expr.diff(y), 2 * y);
     /// ```
-    pub fn diff(&self, wrt: Symbol) -> Real {
-        let mut dx = Expr::new();
+    pub fn diff(&self, wrt: Symbol) -> Wirtinger {
+        let mut working = Expr::new();
 
-        let (_, du) = self.expr().fold(
-            &mut (),
-            |_, op, d_op| {
-                (
-                    op,
-                    match d_op {
-                        Operand::Leaf(leaf) => {
-                            let ctx = dx.edit();
-                            match leaf {
-                                Leaf::Symbol(symbol) => {
-                                    if wrt == *symbol {
-                                        ctx.one()
-                                    } else {
-                                        ctx.zero()
-                                    }
-                                }
-                                Leaf::Constant(_) => ctx.zero(),
-                                Leaf::Quantity(_) => ctx.zero(),
+        let (_, dz, dz_conj) = self.fold(
+            &mut working.edit(),
+            |ctx, op, d_op| {
+                let (d_op, d_op_conj) = match d_op {
+                    Operand::Leaf(l) => match l {
+                        Leaf::Symbol(symbol) => {
+                            if wrt == *symbol {
+                                (ctx.one(), ctx.zero())
+                            } else {
+                                (ctx.zero(), ctx.zero())
                             }
                         }
-                        Operand::Operation(operation) => match operation {
-                            Operation::Add([(_, da), (_, db)]) => {
-                                let ctx = dx.edit();
-                                ctx.add(*da, *db)
-                            }
-                            Operation::Index { tensor: (_, d_tensor), at } => {
-                                dx.edit().index(*d_tensor, at)
-                            }
-                            Operation::Mul([(a, da), (b, db)]) => {
-                                let a = dx.import(self.expr(), *a);
-                                let b = dx.import(self.expr(), *b);
-                                let ctx = dx.edit();
-                                ctx.add(ctx.mul(a, *db), ctx.mul(*da, b))
-                            }
-                            Operation::Min(_) => todo!(),
-                            Operation::Max(_) => todo!(),
-
-                            Operation::Sin((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.mul(*du, ctx.cos(u))
-                            }
-                            Operation::Cos((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.mul(*du, ctx.neg(ctx.sin(u)))
-                            }
-                            Operation::Tan((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(*du, ctx.pow(ctx.cos(u), ctx.qty(2)))
-                            }
-
-                            Operation::Asin((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    *du,
-                                    ctx.sqrt(ctx.sub(
-                                        ctx.one(),
-                                        ctx.pow(u, ctx.qty(2)),
-                                    )),
-                                )
-                            }
-                            Operation::Acos((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    ctx.neg(*du),
-                                    ctx.sqrt(ctx.sub(
-                                        ctx.one(),
-                                        ctx.pow(u, ctx.qty(2)),
-                                    )),
-                                )
-                            }
-                            Operation::Atan((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    *du,
-                                    ctx.add(ctx.pow(u, ctx.qty(2)), ctx.one()),
-                                )
-                            }
-
-                            Operation::Sinh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.mul(*du, ctx.cosh(u))
-                            }
-                            Operation::Cosh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.mul(*du, ctx.sinh(u))
-                            }
-                            Operation::Tanh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(*du, ctx.pow(ctx.cosh(u), ctx.qty(2)))
-                            }
-
-                            Operation::Asinh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    *du,
-                                    ctx.sqrt(ctx.add(
-                                        ctx.pow(u, ctx.qty(2)),
-                                        ctx.one(),
-                                    )),
-                                )
-                            }
-                            Operation::Acosh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    *du,
-                                    ctx.sqrt(ctx.sub(
-                                        ctx.pow(u, ctx.qty(2)),
-                                        ctx.one(),
-                                    )),
-                                )
-                            }
-                            Operation::Atanh((u, du)) => {
-                                let u = dx.import(self.expr(), *u);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    *du,
-                                    ctx.sub(ctx.one(), ctx.pow(u, ctx.qty(2))),
-                                )
-                            }
-
-                            Operation::Arg(_) => todo!(),
-                            Operation::Conj(_) => todo!(),
-                            Operation::Norm(_) => todo!(),
-                            Operation::Sign(_) => dx.edit().zero(),
-                            Operation::Real((u, du)) => {
-                                match self.expr().domain_of(*u).numeric() {
-                                    Numeric::Real => *du,
-                                    Numeric::Imag => dx.edit().zero(),
-                                    Numeric::Complex => unreachable!(),
-                                }
-                            }
-
-                            Operation::Imag((u, du)) => {
-                                match self.expr().domain_of(*u).numeric() {
-                                    Numeric::Imag => *du,
-                                    Numeric::Real => dx.edit().zero(),
-                                    Numeric::Complex => unreachable!(),
-                                }
-                            }
-
-                            Operation::Pow {
-                                base: (base, d_base),
-                                exp: (exp, d_exp),
-                            } => {
-                                let base = dx.import(self.expr(), *base);
-                                let exp = dx.import(self.expr(), *exp);
-                                let ctx = dx.edit();
-                                if *d_exp == ctx.zero() {
-                                    ctx.mul(
-                                        exp,
-                                        ctx.mul(
-                                            ctx.pow(
-                                                base,
-                                                ctx.sub(exp, ctx.qty(1)),
-                                            ),
-                                            *d_base,
-                                        ),
-                                    )
-                                } else {
-                                    ctx.mul(
-                                        ctx.pow(base, exp),
-                                        ctx.add(
-                                            ctx.div(
-                                                ctx.mul(*d_base, exp),
-                                                base,
-                                            ),
-                                            ctx.mul(*d_exp, ctx.ln(base)),
-                                        ),
-                                    )
-                                }
-                            }
-
-                            Operation::Log {
-                                base: (base, d_base),
-                                arg: (arg, d_arg),
-                            } => {
-                                let base = dx.import(self.expr(), *base);
-                                let arg = dx.import(self.expr(), *arg);
-                                let ctx = dx.edit();
-                                if *d_base == ctx.zero() {
-                                    ctx.div(*d_arg, ctx.mul(arg, ctx.ln(base)))
-                                } else {
-                                    ctx.div(
-                                        ctx.sub(
-                                            ctx.mul(
-                                                ctx.div(*d_arg, arg),
-                                                ctx.ln(base),
-                                            ),
-                                            ctx.mul(
-                                                ctx.div(*d_base, base),
-                                                ctx.ln(arg),
-                                            ),
-                                        ),
-                                        ctx.pow(ctx.ln(base), ctx.qty(2)),
-                                    )
-                                }
-                            }
-
-                            Operation::Atan2 { x: (a, da), y: (b, db) } => {
-                                let a = dx.import(self.expr(), *a);
-                                let b = dx.import(self.expr(), *b);
-                                let ctx = dx.edit();
-                                ctx.div(
-                                    ctx.sub(ctx.mul(a, *db), ctx.mul(b, *da)),
-                                    ctx.add(
-                                        ctx.pow(a, ctx.qty(2)),
-                                        ctx.pow(b, ctx.qty(2)),
-                                    ),
-                                )
-                            }
-
-                            Operation::Transpose(_) => todo!(),
-                            Operation::Det(_) => todo!(),
-                            Operation::Rank(_) => todo!(),
-                            Operation::Trace(_) => todo!(),
-                            Operation::Conditional {
-                                cond: _,
-                                pass: (_pass, _d_pass),
-                                fail: (_, _d_fail),
-                            } => {
-                                todo!()
-                            }
-                        },
-                        Operand::Matrix(m) => {
-                            dx.push(Operand::Matrix(m.map(|(_el, d_el)| *d_el)))
-                        }
-                        Operand::Wildcard(never) => never,
+                        Leaf::Constant(constant) => (ctx.zero(), ctx.zero()),
+                        Leaf::Quantity(quantity) => (ctx.zero(), ctx.zero()),
                     },
-                )
+                    Operand::Matrix(_) => todo!(),
+                    Operand::Operation(o) => match o {
+                        Operation::Add(
+                            [(_, da, da_conj), (_, db, db_conj)],
+                        ) => (ctx.add(*da, *db), ctx.add(*da_conj, *db_conj)),
+                        Operation::Mul(
+                            [(a, da, da_conj), (b, db, db_conj)],
+                        ) => {
+                            let a = ctx.import(self, *a);
+                            let b = ctx.import(self, *b);
+                            (
+                                ctx.add(ctx.mul(a, *db), ctx.mul(*da, b)),
+                                ctx.add(
+                                    ctx.mul(a, *db_conj),
+                                    ctx.mul(*da_conj, b),
+                                ),
+                            )
+                        }
+                        Operation::Min(_) => todo!(),
+                        Operation::Max(_) => todo!(),
+                        Operation::Sin((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            (
+                                ctx.mul(ctx.cos(u), *du),
+                                ctx.mul(ctx.cos(u), *du_conj),
+                            )
+                        }
+                        Operation::Cos((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            (
+                                ctx.mul(ctx.neg(ctx.sin(u)), *du),
+                                ctx.mul(ctx.neg(ctx.sin(u)), *du_conj),
+                            )
+                        }
+                        Operation::Tan((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.pow(ctx.cos(u), ctx.qty(2)),
+                            );
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Asin((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.sqrt(
+                                    ctx.sub(ctx.one(), ctx.pow(u, ctx.qty(2))),
+                                ),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Acos((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            let df_u = ctx.div(
+                                ctx.neg_one(),
+                                ctx.sqrt(
+                                    ctx.sub(ctx.one(), ctx.pow(u, ctx.qty(2))),
+                                ),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Atan((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.add(ctx.one(), ctx.pow(u, ctx.qty(2))),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Atan2 { x, y } => todo!(),
+                        Operation::Sinh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            (
+                                ctx.mul(ctx.cosh(u), *du),
+                                ctx.mul(ctx.cosh(u), *du_conj),
+                            )
+                        }
+                        Operation::Cosh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            (
+                                ctx.mul(ctx.sinh(u), *du),
+                                ctx.mul(ctx.sinh(u), *du_conj),
+                            )
+                        }
+                        Operation::Tanh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.pow(ctx.cosh(u), ctx.qty(2)),
+                            );
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Asinh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.sqrt(
+                                    ctx.add(ctx.one(), ctx.pow(u, ctx.qty(2))),
+                                ),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Acosh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.sqrt(
+                                    ctx.sub(ctx.pow(u, ctx.qty(2)), ctx.one()),
+                                ),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Atanh((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            let df_u = ctx.div(
+                                ctx.one(),
+                                ctx.sub(ctx.one(), ctx.pow(u, ctx.qty(2))),
+                            );
+
+                            (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
+                        }
+                        Operation::Arg((u, du, du_conj)) => {
+                            let u = ctx.import(self, *u);
+                            let u_conj = ctx.conj(u);
+
+                            let two_i = ctx.mul(ctx.qty(2), ctx.i());
+
+                            let dz = ctx.sub(
+                                ctx.div(*du, u),
+                                ctx.div(ctx.conj(*du_conj), u_conj),
+                            );
+
+                            let dz_conj = ctx.sub(
+                                ctx.div(*du_conj, u),
+                                ctx.div(ctx.conj(*du), u_conj),
+                            );
+
+                            (ctx.div(dz, two_i), ctx.div(dz_conj, two_i))
+                        }
+                        Operation::Conj((_, du, du_conj)) => {
+                            (ctx.conj(*du_conj), ctx.conj(*du))
+                        }
+                        Operation::Real((_, du, du_conj)) => (
+                            ctx.div(
+                                ctx.add(*du, ctx.conj(*du_conj)),
+                                ctx.qty(2),
+                            ),
+                            ctx.div(
+                                ctx.add(*du_conj, ctx.conj(*du)),
+                                ctx.qty(2),
+                            ),
+                        ),
+                        Operation::Imag((_, du, du_conj)) => {
+                            let two_i = ctx.mul(ctx.qty(2), ctx.i());
+
+                            (
+                                ctx.div(
+                                    ctx.sub(*du, ctx.conj(*du_conj)),
+                                    two_i,
+                                ),
+                                ctx.div(
+                                    ctx.sub(*du_conj, ctx.conj(*du)),
+                                    two_i,
+                                ),
+                            )
+                        }
+                        Operation::Norm(_) => todo!(),
+                        Operation::Sign(_) => todo!(),
+                        Operation::Pow {
+                            base: (base, d_base, d_base_conj),
+                            exp: (exp, d_exp, d_exp_conj),
+                        } => {
+                            let base = ctx.import(self, *base);
+                            let exp = ctx.import(self, *exp);
+
+                            let pow = ctx.pow(base, exp);
+
+                            let dz = ctx.mul(
+                                pow,
+                                ctx.add(
+                                    ctx.div(ctx.mul(*d_base, exp), base),
+                                    ctx.mul(*d_exp, ctx.ln(base)),
+                                ),
+                            );
+
+                            let dz_conj = ctx.mul(
+                                pow,
+                                ctx.add(
+                                    ctx.div(ctx.mul(*d_base_conj, exp), base),
+                                    ctx.mul(*d_exp_conj, ctx.ln(base)),
+                                ),
+                            );
+
+                            (dz, dz_conj)
+                        }
+                        Operation::Log {
+                            base: (base, d_base, d_base_conj),
+                            arg: (arg, d_arg, d_arg_conj),
+                        } => {
+                            let base = ctx.import(self, *base);
+                            let arg = ctx.import(self, *arg);
+
+                            let ln_base = ctx.ln(base);
+                            let ln_arg = ctx.ln(arg);
+                            let denom = ctx.pow(ln_base, ctx.qty(2));
+
+                            let dz = ctx.div(
+                                ctx.sub(
+                                    ctx.mul(ctx.div(*d_arg, arg), ln_base),
+                                    ctx.mul(ctx.div(*d_base, base), ln_arg),
+                                ),
+                                denom,
+                            );
+
+                            let dz_conj = ctx.div(
+                                ctx.sub(
+                                    ctx.mul(ctx.div(*d_arg_conj, arg), ln_base),
+                                    ctx.mul(
+                                        ctx.div(*d_base_conj, base),
+                                        ln_arg,
+                                    ),
+                                ),
+                                denom,
+                            );
+
+                            (dz, dz_conj)
+                        }
+                        Operation::Transpose(_) => todo!(),
+                        Operation::Det(_) => todo!(),
+                        Operation::Rank(_) => todo!(),
+                        Operation::Trace(_) => todo!(),
+                        Operation::Index { tensor, at } => todo!(),
+                        Operation::Conditional { cond, pass, fail } => {
+                            todo!()
+                        }
+                    },
+                    Operand::Wildcard(_) => unreachable!(),
+                };
+                (op, d_op, d_op_conj)
             },
             |_, _, _| (),
         );
 
-        dx.set_root(du);
-        Real::new(dx.simplified()).unwrap()
+        let mut dz_expr = Expr::new();
+        let mut dz_conj_expr = Expr::new();
+        dz_expr.set_root(dz_expr.import(&working, dz));
+        dz_conj_expr.set_root(dz_conj_expr.import(&working, dz_conj));
+
+        Wirtinger { dz: dz_expr, dz_conj: dz_conj_expr }
     }
 }

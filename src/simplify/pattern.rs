@@ -15,7 +15,6 @@ use crate::{
     expr::{
         Expr, Operand, OperandKind,
         dag::{LeafId, LeafKind, Operation, OperationKind},
-        domain::Domain,
         shape::Shape,
     },
     id,
@@ -119,9 +118,9 @@ impl<'a> ConditionContext<'a> {
         Some(&self.graph.classes[root_id])
     }
 
-    pub fn domain(&self, wildcard: Wildcard) -> Domain {
-        self.class(wildcard).unwrap().analysis.domain
-    }
+    // pub fn domain(&self, wildcard: Wildcard) -> Domain {
+    //     self.class(wildcard).unwrap().analysis.domain
+    // }
 
     pub fn shape(&self, wildcard: Wildcard) -> Shape {
         self.class(wildcard).unwrap().analysis.shape

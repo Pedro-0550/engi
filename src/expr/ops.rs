@@ -239,13 +239,11 @@ impl EditContext<'_> {
         self.push(Operand::Leaf(Leaf::Constant(constant)))
     }
 
-    pub fn import(&self, src: &EditContext<'_>, id: Operand) -> Operand {
+    pub fn import(&self, src: &Expr, id: Operand) -> Operand {
         let expr = self.expr.take().expect("Context used recursively");
-        let src_expr = src.expr.take().expect("Context used recursively");
 
-        let result = expr.import(src_expr, id);
+        let result = expr.import(src, id);
 
-        src.expr.set(Some(src_expr));
         self.expr.set(Some(expr));
         result
     }
@@ -256,6 +254,10 @@ impl EditContext<'_> {
 
     pub fn one(&self) -> Operand {
         self.qty(1)
+    }
+
+    pub fn i(&self) -> Operand {
+        self.qty(Complex64::I)
     }
 
     pub fn neg_one(&self) -> Operand {

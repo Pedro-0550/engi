@@ -1,5 +1,4 @@
 pub mod dag;
-pub mod domain;
 pub mod fmt;
 pub mod jit;
 pub mod ops;

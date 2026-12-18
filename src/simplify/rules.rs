@@ -98,157 +98,157 @@ pub fn algebraic() -> Vec<Rule> {
         rule!({ x.pow(1) } <-> { x }),
         rule!({ (x + y).pow(2) } <-> { x.pow(2) + 2 * x * y + y.pow(2) }),
 
-        rule!({ x.pow(a) * x.pow(b) } <-> { x.pow(a + b) } when [
-            |ctx| {
-                let x_d = ctx.domain(x);
-
-                x_d.is_real()
-            } over [x],
-            |ctx| {
-                let a_d = ctx.domain(a);
-
-                a_d.is_real()
-            } over [a],
-            |ctx| {
-                let b_d = ctx.domain(b);
-
-                b_d.is_real()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                let a_d = ctx.domain(a);
-                let b_d = ctx.domain(b);
-
-                x_d.re.is_pos() || (
-                    !x_d.re.has_zero()
-                    && a_d.is_integer()
-                    && b_d.is_integer()
-                )
-            } over [x, a, b]
-        ]),
-
-        rule!({ x.pow(a).pow(b) } <-> { x.pow(a * b) } when [
-            |ctx| {
-                let x_d = ctx.domain(x);
-
-                x_d.is_real()
-            } over [x],
-            |ctx| {
-                let a_d = ctx.domain(a);
-
-                a_d.is_real()
-            } over [a],
-            |ctx| {
-                let b_d = ctx.domain(b);
-
-                b_d.is_real()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                let a_d = ctx.domain(a);
-                let b_d = ctx.domain(b);
-
-                x_d.re.is_pos() || (
-                    !x_d.re.has_zero()
-                    && a_d.is_integer()
-                    && b_d.is_integer()
-                )
-            } over [x, a, b]
-        ]),
+//         rule!({ x.pow(a) * x.pow(b) } <-> { x.pow(a + b) } when [
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//
+//                 x_d.is_real()
+//             } over [x],
+//             |ctx| {
+//                 let a_d = ctx.domain(a);
+//
+//                 a_d.is_real()
+//             } over [a],
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//
+//                 b_d.is_real()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 let a_d = ctx.domain(a);
+//                 let b_d = ctx.domain(b);
+//
+//                 x_d.re.is_pos() || (
+//                     !x_d.re.has_zero()
+//                     && a_d.is_integer()
+//                     && b_d.is_integer()
+//                 )
+//             } over [x, a, b]
+//         ]),
+//
+//         rule!({ x.pow(a).pow(b) } <-> { x.pow(a * b) } when [
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//
+//                 x_d.is_real()
+//             } over [x],
+//             |ctx| {
+//                 let a_d = ctx.domain(a);
+//
+//                 a_d.is_real()
+//             } over [a],
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//
+//                 b_d.is_real()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 let a_d = ctx.domain(a);
+//                 let b_d = ctx.domain(b);
+//
+//                 x_d.re.is_pos() || (
+//                     !x_d.re.has_zero()
+//                     && a_d.is_integer()
+//                     && b_d.is_integer()
+//                 )
+//             } over [x, a, b]
+//         ]),
 
         /* -------------------------------------------------------------------------- */
 
-        rule!({ log(b, 1) } -> { 0 } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero()
-            } over [b]
-        ]),
-
-        rule!({ log(b, b) } -> { 1 } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero()
-            } over [b]
-        ]),
-
-        rule!({ log(b, x.pow(a)) } -> { a * log(b, x) } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero() && b_d.is_real()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
-            } over [x],
-            |ctx| {
-                let a_d = ctx.domain(a);
-                a_d.is_real()
-            } over [a]
-        ]),
-
-        rule!({ log(b, x * a) } <-> { log(b, x) + log(b, a) } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero() && b_d.is_real()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
-            } over [x],
-            |ctx| {
-                let a_d = ctx.domain(a);
-                !a_d.has_zero() && a_d.is_real() && a_d.re.is_pos()
-            } over [a]
-        ]),
-
-        rule!({ log(b, x / a) } <-> { log(b, x) - log(b, a) } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero() && b_d.is_real()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
-            } over [x],
-            |ctx| {
-                let a_d = ctx.domain(a);
-                !a_d.has_zero() && a_d.is_real() && a_d.re.is_pos()
-            } over [a]
-        ]),
-
-        rule!({ log(b, b.pow(x)) } -> { x } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero() && b_d.is_real() && b_d.re.is_pos()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                x_d.is_real()
-            } over [x]
-        ]),
-
-        rule!({ b.pow(log(b, x)) } -> { x } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                !x_d.has_zero()
-            } over [x]
-        ]),
-
-        rule!({ log(b, x) } <-> { ln(x)/ln(b) } when [
-            |ctx| {
-                let b_d = ctx.domain(b);
-                !b_d.has_zero()
-            } over [b],
-            |ctx| {
-                let x_d = ctx.domain(x);
-                !x_d.has_zero()
-            } over [x]
-        ]),
+//         rule!({ log(b, 1) } -> { 0 } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero()
+//             } over [b]
+//         ]),
+//
+//         rule!({ log(b, b) } -> { 1 } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero()
+//             } over [b]
+//         ]),
+//
+//         rule!({ log(b, x.pow(a)) } -> { a * log(b, x) } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero() && b_d.is_real()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
+//             } over [x],
+//             |ctx| {
+//                 let a_d = ctx.domain(a);
+//                 a_d.is_real()
+//             } over [a]
+//         ]),
+//
+//         rule!({ log(b, x * a) } <-> { log(b, x) + log(b, a) } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero() && b_d.is_real()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
+//             } over [x],
+//             |ctx| {
+//                 let a_d = ctx.domain(a);
+//                 !a_d.has_zero() && a_d.is_real() && a_d.re.is_pos()
+//             } over [a]
+//         ]),
+//
+//         rule!({ log(b, x / a) } <-> { log(b, x) - log(b, a) } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero() && b_d.is_real()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 !x_d.has_zero() && x_d.is_real() && x_d.re.is_pos()
+//             } over [x],
+//             |ctx| {
+//                 let a_d = ctx.domain(a);
+//                 !a_d.has_zero() && a_d.is_real() && a_d.re.is_pos()
+//             } over [a]
+//         ]),
+//
+//         rule!({ log(b, b.pow(x)) } -> { x } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero() && b_d.is_real() && b_d.re.is_pos()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 x_d.is_real()
+//             } over [x]
+//         ]),
+//
+//         rule!({ b.pow(log(b, x)) } -> { x } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 !x_d.has_zero()
+//             } over [x]
+//         ]),
+//
+//         rule!({ log(b, x) } <-> { ln(x)/ln(b) } when [
+//             |ctx| {
+//                 let b_d = ctx.domain(b);
+//                 !b_d.has_zero()
+//             } over [b],
+//             |ctx| {
+//                 let x_d = ctx.domain(x);
+//                 !x_d.has_zero()
+//             } over [x]
+//         ]),
     ]
     .concat()
 }

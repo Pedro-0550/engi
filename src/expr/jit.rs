@@ -1,3 +1,4 @@
+// TODO: convert to use complex directly from cmath
 use std::mem;
 
 use ahash::AHashMap;
@@ -22,7 +23,6 @@ use crate::{
     expr::{
         Expr, Operand,
         dag::{Leaf, Operation},
-        domain::Realized,
     },
     symbol::{
         Realization::{self},
@@ -34,7 +34,7 @@ use crate::{
 
 pub struct CompiledExpr {
     // Safety: this pointer is valid as long as JITModule is still alive
-    func: unsafe extern "C" fn(*const f64, *mut f64),
+    func: unsafe extern "C" fn(*const Complex64, *mut Complex64),
     args: Vec<Symbol>,
     // We need to keep module alive for as long as the
     // compiled expr, otherwise the JIT memory is dropped
@@ -44,7 +44,7 @@ pub struct CompiledExpr {
 
 /* -------------------------------------------------------------------------- */
 
-impl Realized {
+impl Expr {
     /// Compiles this realized expression into a JIT-compiled program, to allow fast evaluations.
     ///
     /// # Panics

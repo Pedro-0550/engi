@@ -24,10 +24,7 @@ use crate::{
         indexed::Size,
         util::{ArcExt, impl_as_variant, impl_op_permutations},
     },
-    expr::{
-        domain::{Domain, Interval},
-        shape::Shape,
-    },
+    expr::shape::Shape,
 };
 
 /* -------------------------------------------------------------------------- */
@@ -135,14 +132,14 @@ impl Value {
     pub const ONE: Value = Value::Scalar(Complex64::ONE);
     pub const I: Value = Value::Scalar(Complex64::I);
 
-    pub fn domain(&self) -> Domain {
-        match self {
-            Value::Matrix(_mat) => todo!(),
-            Value::Scalar(Complex { re, im }) => {
-                Domain::new(Interval::singleton(*re), Interval::singleton(*im))
-            }
-        }
-    }
+    // pub fn domain(&self) -> Domain {
+    //     match self {
+    //         Value::Matrix(_mat) => todo!(),
+    //         Value::Scalar(Complex { re, im }) => {
+    //             Domain::new(Interval::singleton(*re), Interval::singleton(*im))
+    //         }
+    //     }
+    // }
 
     pub fn realize(&self) -> [Value; 2] {
         match self {
