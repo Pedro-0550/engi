@@ -240,22 +240,6 @@ impl CompiledExpr {
 
         Complex64::new(output[0], output[1]).into()
     }
-
-    pub fn eval_realized(
-        &self,
-        bindings: &AHashMap<Symbol, f64>,
-    ) -> value::Value {
-        let assembled_args =
-            self.args.iter().map(|s| *bindings.get(s).unwrap()).collect_vec();
-
-        let mut output = [0.0_f64; 2];
-
-        unsafe {
-            (self.func)(assembled_args.as_ptr(), output.as_mut_ptr());
-        }
-
-        Complex64::new(output[0], output[1]).into()
-    }
 }
 
 /* -------------------------------------------------------------------------- */

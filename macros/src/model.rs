@@ -492,6 +492,25 @@ fn emit_model_impl(m: &Model) -> TokenStream {
         }
     }
 
+    fn meta(f: ModelField, prefix: TokenStream) -> TokenStream {
+        match f {
+            ModelField::Submodel(f) => quote! {
+                submodels.push((format!("{}{}", stringify!(#{&f.ident}), #prefix), <#{&f.ty} as engi::model::Model>::meta()))
+            },
+            ModelField::Interface(f) => quote! {
+                interfaces.push((format!("{}{}", stringify!(#{&f.ident}), #prefix), <#{&f.ty} as engi::model::Interface>::meta()))
+            },
+            ModelField::Variable(f, ..) => quote! {
+                variables.push(format!("{}{}", stringify!(#{&f.ident}), #prefix))
+            },
+            ModelField::Stateful { s, inner } => quote! {
+                for var in <#s as engi::model::state::States>::VARIANTS {
+                    #{&meta(*inner.clone(), quote!{format!("[{}]", engi::model::state::States::name(var))})}
+                }
+            },
+        }
+    }
+
     quote! {
         impl #impl_generics engi::model::Model #ty_generics for #{&m.ident} #where_clause {
             type Template = #template_ident;
@@ -515,6 +534,21 @@ fn emit_model_impl(m: &Model) -> TokenStream {
                         #{&f.ident()}: { #{&builder(f.clone())} },
                     }
                     path,
+                }
+            }
+
+            fn meta() -> engi::model::ModelMeta {
+                let mut variables = Vec::new();
+                let mut interfaces = Vec::new();
+                let mut submodels = Vec::new();
+
+                #(for f in &m.fields) {
+                    { #{&meta(f.clone(), quote!{ "" })} };
+                }
+
+                engi::model::ModelMeta {
+                    ident: stringify!(#{ &m.ident }),
+                    variables, interfaces, submodels
                 }
             }
 

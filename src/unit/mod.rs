@@ -266,9 +266,9 @@ impl Quantity {
 
         let mag = self
             .value()
-            .as_scalar_real()
-            .expect("Prefixalize can only be used on real scalars")
-            .abs()
+            .as_scalar()
+            .expect("Prefixalize can only be used on scalars")
+            .norm()
             .log10();
         let rounded_mag = (mag as i32).div_floor(3) * 3;
 
@@ -821,7 +821,7 @@ impl Display for Unit {
                         for (i, (unit, exp)) in denom.iter().enumerate() {
                             fmt_term(f, *unit, *exp)?;
 
-                            if i < denom.len() - 1 {
+                            if i + 1 < denom.len() {
                                 f.write_str("·")?;
                             }
                         }
@@ -834,7 +834,7 @@ impl Display for Unit {
                         for (i, (unit, exp)) in denom.iter().enumerate() {
                             fmt_term(f, *unit, *exp)?;
 
-                            if i < num.len() - 1 {
+                            if i + 1 < num.len() {
                                 f.write_str("·")?;
                             }
                         }

@@ -4,6 +4,7 @@ use crate::{
     expr::{
         Expr, Operand,
         dag::{Leaf, Operation},
+        jit::CompiledExpr,
     },
     symbol::Symbol,
 };
@@ -18,6 +19,20 @@ mod test;
 pub struct Wirtinger {
     dz: Expr,
     dz_conj: Expr,
+}
+
+pub struct CompiledWirtinger {
+    pub dz: CompiledExpr,
+    pub dz_conj: CompiledExpr,
+}
+
+impl Wirtinger {
+    pub fn compile(self) -> CompiledWirtinger {
+        CompiledWirtinger {
+            dz: self.dz.compile(),
+            dz_conj: self.dz_conj.compile(),
+        }
+    }
 }
 
 impl Expr {
@@ -312,6 +327,9 @@ impl Expr {
         let dz_conj_root = dz_conj_expr.import(&working, dz_conj);
         dz_conj_expr.set_root(dz_conj_root);
 
-        Wirtinger { dz: dz_expr, dz_conj: dz_conj_expr }
+        Wirtinger {
+            dz: dz_expr.simplified(),
+            dz_conj: dz_conj_expr.simplified(),
+        }
     }
 }

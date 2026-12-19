@@ -10,25 +10,33 @@ use levenberg_marquardt::{
     TerminationReason::{self, NoImprovementPossible},
 };
 use nalgebra::{DMatrix, DVector, Dyn, Matrix, Normed, Owned, Vector, dvector};
-use num::{Complex, Zero};
+use num::{
+    Complex, Zero,
+    complex::{Complex64, c64},
+};
 use rayon::iter::{
     IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
 };
 
 use crate::{
     core::value::{EQ_REL_TOL, Value},
-    expr::{Expr, jit::CompiledExpr},
+    diff::CompiledWirtinger,
+    expr::{Expr, imag, jit::CompiledExpr, real},
     model::{Variable, solve::Solver},
     symbol::Symbol,
 };
+
+/* -------------------------------- CONSTANTS ------------------------------- */
+
+const IM_ZERO_TOL: f64 = 1e-16;
 
 /* --------------------------------- STRUCTS -------------------------------- */
 
 pub struct LmSolver;
 pub struct LmProblem {
     residuals: Vec<CompiledExpr>,
-    jacobian: Vec<Vec<CompiledExpr>>,
-    x: DVector<f64>,
+    jacobian: Vec<Vec<CompiledWirtinger>>,
+    x: DVector<Complex64>,
     symbols: Vec<Symbol>,
 }
 
@@ -52,86 +60,64 @@ impl Solver for LmSolver {
         // constraints: Vec<Constraint>,
         guesses: &AHashMap<Variable, Value>,
     ) -> Result<Vec<(Variable, Value)>, Self::Error> {
-        // println!("realizing");
-        // let realized_residuals = residuals
-        //     .into_iter()
-        //     .flat_map(|resid| resid.realize().unpack())
-        //     .collect_vec();
-
         let mut symbols =
             residuals.iter().flat_map(|resid| resid.symbols()).collect_vec();
 
         symbols.sort();
         symbols.dedup();
 
-        fn scale_of(
+        fn scale_and_start(
             guesses: &AHashMap<Variable, Value>,
-            primary: Symbol,
-        ) -> Complex<f64> {
-            guesses
-                .get(&Variable(primary))
+            s: Symbol,
+        ) -> (Complex<f64>, Complex<f64>) {
+            let g = guesses
+                .get(&Variable(s))
                 .and_then(|x| x.as_scalar().copied())
-                .filter(|x| !x.is_zero())
-                .unwrap_or(Complex::ONE)
+                .unwrap_or(c64(1.0, 0.0));
+
+            let scale_re = if g.re != 0.0 { g.re } else { 1.0 };
+            let scale_im = if g.im != 0.0 { g.im } else { scale_re.abs() };
+
+            (c64(scale_re, scale_im), c64(g.re / scale_re, g.im / scale_im))
         }
 
         let scale_bindings = symbols
             .iter()
             .map(|s| {
-                let primary = s.as_primary().unwrap();
-                let scale = scale_of(guesses, primary);
+                let scale = scale_and_start(guesses, *s).0;
 
-                (
-                    *s,
-                    match s.realization() {
-                        Realization::Primary => unreachable!(),
-                        Realization::Real(_) => scale.re * s,
-                        Realization::Imag(_) => scale.im * s,
-                    },
-                )
+                (*s, real(s) * scale.re + imag(s) * scale.im * Complex::I)
             })
             .collect();
 
-        println!("scaling");
-
-        let residuals = realized_residuals
+        let residuals = residuals
             .into_iter()
             .map(|resid| {
                 resid.substituted(&scale_bindings).unwrap_or(resid).simplified()
             })
             .collect_vec();
 
-        println!("diffing");
-
         let jacobian: Vec<_> = residuals
             .par_iter()
-            .map(|r| {
-                let rows: Vec<_> = symbols
-                    .par_iter()
-                    .map(|s| Realized::from_real(r.diff(*s)).compile())
-                    .collect();
-                rows
-            })
+            .map(|r| symbols.iter().map(|&s| r.diff(s).compile()).collect_vec())
             .collect();
 
-        println!("compiling");
-
-        let compiled_residuals: Vec<_> = residuals
-            .clone()
-            .into_par_iter()
-            .map(|r| Realized::from_real(r).compile())
-            .collect();
+        let compiled_residuals: Vec<_> =
+            residuals.clone().into_par_iter().map(Expr::<!>::compile).collect();
 
         let problem = LmProblem {
-            x: DVector::from_element(symbols.len(), 1.0),
+            x: DVector::from_iterator(
+                symbols.len(),
+                symbols.iter().map(|s| scale_and_start(&guesses, *s).1),
+            ),
             jacobian,
             residuals: compiled_residuals,
             symbols: symbols.clone(),
         };
         let (p, report) = LevenbergMarquardt::new()
-            .with_ftol(1e-15)
+            .with_ftol(1e-16)
             .with_xtol(1e-14)
-            .with_gtol(1e-5)
+            .with_gtol(1e-10)
             .with_patience(10000)
             .with_scale_diag(false)
             .minimize(problem);
@@ -148,40 +134,42 @@ impl Solver for LmSolver {
             report.objective_function.abs()
         );
 
-        let mut out: AHashMap<Variable, Complex<f64>> = AHashMap::new();
-        for (i, v) in p.x.iter().enumerate() {
-            let sym = symbols[i];
-            let scale = scale_of(guesses, sym.as_primary().unwrap());
-            match sym.realization() {
-                Realization::Real(pri) => {
-                    out.entry(Variable(pri)).or_default().re = scale.re * v
-                }
-                Realization::Imag(pri) => {
-                    out.entry(Variable(pri)).or_default().im = scale.im * v
-                }
-                Realization::Primary => unreachable!(),
+        let mut out: Vec<(Variable, Value)> = Vec::new();
+        for (i, s) in symbols.into_iter().enumerate() {
+            let scale = scale_and_start(guesses, s).0;
+
+            let re = scale.re * p.x[i].re;
+            let mut im = scale.im * p.x[i].im;
+
+            if im.abs() <= IM_ZERO_TOL * re.abs().max(scale.re.abs()) {
+                im = 0.0;
             }
+
+            out.push((Variable(s), c64(re, im).into()))
         }
-        Ok(out.into_iter().map(|(k, c)| (k, c.into())).collect())
+
+        Ok(out)
     }
 }
 
 impl LmProblem {
     fn evaluate(&self) -> DVector<f64> {
         DVector::from_iterator(
-            self.residuals.len(),
-            self.residuals.iter().map(|r| {
-                r.eval_realized(
-                    &self
-                        .symbols
-                        .iter()
-                        .copied()
-                        .zip(self.x.iter().copied())
-                        .collect(),
-                )
-                .as_scalar_real()
-                .unwrap()
-                .into()
+            self.residuals.len() * 2,
+            self.residuals.iter().flat_map(|r| {
+                let f_x = r
+                    .eval(
+                        &self
+                            .symbols
+                            .iter()
+                            .copied()
+                            .zip(self.x.iter().copied())
+                            .collect(),
+                    )
+                    .into_scalar()
+                    .unwrap();
+
+                [f_x.re, f_x.im]
             }),
         )
     }
@@ -193,13 +181,17 @@ impl LeastSquaresProblem<f64, Dyn, Dyn> for LmProblem {
     type JacobianStorage = Owned<f64, Dyn, Dyn>;
 
     fn set_params(&mut self, p: &DVector<f64>) {
-        for (i, x) in p.iter().enumerate() {
-            self.x[i] = *x
+        for (i, x) in self.x.iter_mut().enumerate() {
+            x.re = p[i * 2];
+            x.im = p[i * 2 + 1];
         }
     }
 
     fn params(&self) -> DVector<f64> {
-        DVector::from_iterator(self.x.len(), self.x.iter().copied())
+        DVector::from_iterator(
+            self.x.len() * 2,
+            self.x.iter().flat_map(|x| [x.re, x.im]),
+        )
     }
 
     fn residuals(&self) -> Option<DVector<f64>> {
@@ -210,23 +202,24 @@ impl LeastSquaresProblem<f64, Dyn, Dyn> for LmProblem {
     }
 
     fn jacobian(&self) -> Option<DMatrix<f64>> {
-        Some(DMatrix::from_fn(
-            self.residuals.len(),
-            self.symbols.len(),
-            |r, s| {
-                self.jacobian[r][s]
-                    .eval_realized(
-                        &self
-                            .symbols
-                            .iter()
-                            .copied()
-                            .zip(self.x.iter().copied())
-                            .collect(),
-                    )
-                    .as_scalar_real()
-                    .unwrap()
-                    .into()
-            },
-        ))
+        let env: AHashMap<_, _> =
+            self.symbols.iter().copied().zip(self.x.iter().copied()).collect();
+        let (m, n) = (self.residuals.len(), self.symbols.len());
+        let mut j = DMatrix::zeros(2 * m, 2 * n);
+
+        for k in 0..m {
+            for s in 0..n {
+                let w = &self.jacobian[k][s];
+                let dz = w.dz.eval(&env).as_scalar().copied()?;
+                let dzc = w.dz_conj.eval(&env).as_scalar().copied()?;
+                let fx = dz + dzc;
+                let fy = Complex64::I * (dz - dzc);
+                j[(2 * k, 2 * s)] = fx.re;
+                j[(2 * k, 2 * s + 1)] = fy.re;
+                j[(2 * k + 1, 2 * s)] = fx.im;
+                j[(2 * k + 1, 2 * s + 1)] = fy.im;
+            }
+        }
+        Some(j)
     }
 }

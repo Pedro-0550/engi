@@ -6,7 +6,10 @@ use tabled::Table;
 use crate::{
     core::value::Value,
     expr::Expr,
-    model::{Associated, Condition, Model, ModelBuilder, System, Variable},
+    model::{
+        Associated, Condition, Model, ModelBuilder, System, Variable,
+        io::Exporter,
+    },
     unit::Quantity,
 };
 
@@ -50,6 +53,7 @@ pub struct AssembledModelSolution {
 
 pub trait ModelSolution {
     fn disassemble(assembled: AssembledModelSolution) -> Self;
+
     // fn table(&self) -> Table;
     // fn collect_sections(&self, into: &mut Vec<(String, Vec<[String; 3]>)>);
 }
@@ -61,10 +65,10 @@ pub struct SolvedSystem {
 }
 
 impl SolvedSystem {
-    pub fn get<'s, B: ModelBuilder>(
+    fn get_assembled<'s, B: ModelBuilder>(
         &self,
         builder: B,
-    ) -> <B::Builds as Model>::Solution {
+    ) -> AssembledModelSolution {
         let mut current = &self.models;
         let path = builder.path();
         let mut iter = path.0.iter();
@@ -74,7 +78,23 @@ impl SolvedSystem {
         }
 
         let sol = &current[*iter.next().unwrap()];
-        <B::Builds as Model>::Solution::disassemble(sol.clone())
+        sol.clone()
+    }
+
+    pub fn get<'s, B: ModelBuilder>(
+        &self,
+        builder: B,
+    ) -> <B::Builds as Model>::Solution {
+        <B::Builds as Model>::Solution::disassemble(self.get_assembled(builder))
+    }
+
+    pub fn export<'s, B: ModelBuilder>(
+        &self,
+        builder: B,
+        exporter: impl Exporter,
+    ) {
+        let sol = self.get_assembled(builder);
+        exporter.export::<B::Builds>(sol);
     }
 }
 

@@ -408,6 +408,19 @@ fn emit_interface_impl(i: &Interface) -> TokenStream {
         }
     }
 
+    fn meta(f: InterfaceField, prefix: TokenStream) -> TokenStream {
+        match f {
+            InterfaceField::Connector(f, ..) => quote! {
+                connectors.push(format!("{}{}", stringify!(#{&f.ident}), #prefix))
+            },
+            InterfaceField::Stateful { s, inner } => quote! {
+                for var in <#s as engi::model::state::States>::VARIANTS {
+                    #{&meta(*inner.clone(), quote!{format!("[{}]", engi::model::state::States::name(var))})}
+                }
+            },
+        }
+    }
+
     quote! {
         impl #impl_generics engi::model::Interface for #{&i.ident} #ty_generics #where_clause {
             type Solution = #solution_ident;
@@ -430,6 +443,19 @@ fn emit_interface_impl(i: &Interface) -> TokenStream {
                         #{&f.ident()}: { #{&builder(f.clone())} },
                     }
                     id, system,
+                }
+            }
+
+            fn meta() -> engi::model::InterfaceMeta {
+                let mut connectors = Vec::new();
+
+                #(for f in &i.fields) {
+                    { #{&meta(f.clone(), quote!{ "" })} };
+                }
+
+                engi::model::InterfaceMeta {
+                    ident: stringify!(#{ &i.ident }),
+                    connectors
                 }
             }
 

@@ -42,6 +42,7 @@ use crate::{
 
 pub mod compile;
 pub mod eq;
+pub mod io;
 pub mod solve;
 pub mod state;
 
@@ -121,6 +122,11 @@ pub trait InterfaceBuilder {
     }
 }
 
+pub struct InterfaceMeta {
+    pub ident: &'static str,
+    pub connectors: Vec<String>,
+}
+
 pub trait Interface {
     type Solution: InterfaceSolution;
     type Builder<'s>: InterfaceBuilder;
@@ -128,6 +134,8 @@ pub trait Interface {
 
     fn new(name: &str) -> Self;
     fn builder<'s>(id: InterfaceId, system: &'s System) -> Self::Builder<'s>;
+
+    fn meta() -> InterfaceMeta;
 
     fn assemble(self) -> AssembledInterface;
 }
@@ -195,6 +203,13 @@ pub trait ModelBuilder {
     fn path(&self) -> &ModelPath;
 }
 
+pub struct ModelMeta {
+    pub ident: &'static str,
+    pub variables: Vec<String>,
+    pub submodels: Vec<(String, ModelMeta)>,
+    pub interfaces: Vec<(String, InterfaceMeta)>,
+}
+
 pub trait Model {
     type Template: ModelTemplate;
     type Solution: ModelSolution;
@@ -202,6 +217,8 @@ pub trait Model {
 
     fn new(name: &str) -> Self;
     fn builder<'s>(path: ModelPath, system: &'s System) -> Self::Builder<'s>;
+
+    fn meta() -> ModelMeta;
 
     fn assemble(self) -> AssembledModel;
 }
@@ -212,7 +229,7 @@ pub trait Model {
 ///
 /// It is not recommended to use this for binding values, such logic should be reserved to wherever you construct the system.
 ///
-/// For now you need #[feature(min_specialization)] in order to implement it, because of the default blanket impl to remove empty impl boilerplate.
+/// For now you need #[feature(min_specialization)] in order to implement it, because of the default blanket impl to remove boilerplate.
 pub trait Setup: Model {
     fn setup(b: &Self::Builder<'_>);
 }

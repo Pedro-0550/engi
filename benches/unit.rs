@@ -1,6 +1,6 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use engi::unit::defs::{K, MHz, V, eV, mV, mi};
-use ordered_float::Pow;
+use num::pow::Pow;
 
 fn normalize(c: &mut Criterion) {
     c.bench_function("normalize_5", |b| {
