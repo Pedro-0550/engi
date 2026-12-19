@@ -1,4 +1,4 @@
-use std::ops::{Div, DivAssign, Index, Mul, MulAssign};
+use std::ops::{Div, DivAssign, Mul, MulAssign};
 
 use num::{complex::Complex64, pow::Pow, rational::Ratio};
 
@@ -7,7 +7,6 @@ use crate::{
         util::impl_op_permutations,
         value::{ComplexExt, Value},
     },
-    prelude,
     unit::{
         COMPOSITIONS, Dimension, Dimensioned, Quantity, Unit,
         defs::{UNITLESS, rad},
@@ -104,7 +103,7 @@ impl Mul for Unit {
                 (_, Unit::Unitless) => return self,
 
                 (_, Unit::Composed(rhs_id)) if self.is_atomic() => {
-                    let mut rhs_comp =
+                    let rhs_comp =
                         COMPOSITIONS.con_get(rhs_id).unwrap().clone();
                     let mut new_comp = vec![(self, Ratio::ONE)];
 

@@ -1,6 +1,6 @@
 use std::{
     hash::Hash,
-    ops::{Add, Div, Index, Mul, Neg, Sub},
+    ops::{Add, Div, Mul, Neg, Sub},
 };
 
 use num::{complex::Complex64, pow::Pow};

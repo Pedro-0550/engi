@@ -15,7 +15,7 @@ use crate::{
     },
     expr::{Operand, shape::Shape},
     id,
-    model::{Connector, ConnectorBuilder, Model, Variable, VariableBuilder},
+    model::{Connector, ConnectorBuilder, Variable, VariableBuilder},
     simplify::pattern::Wildcard,
     symbol::{Symbol, constants::Constant},
     unit::{Quantity, defs::UNITLESS},
@@ -230,6 +230,7 @@ where
 
 impl<O, C> Operation<O, C> {
     pub fn len(&self) -> u8 {
+        #[allow(unused)]
         match self {
             binary!(a, b) => 2,
             unary!(x) => 1,

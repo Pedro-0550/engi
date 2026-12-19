@@ -4,8 +4,8 @@ use crate as engi;
 use crate::{
     expr::{exp, real},
     model::{
-        Condition, Connector, InterfaceArrayExt, InterfaceBuilder, Model,
-        ModelSolution, Relations, Setup, System, Variable,
+        Condition, Connector, InterfaceBuilder, Model, Relations, System,
+        Variable,
         eq::{Constraint, Equation},
         solve::lm::LmSolver,
     },

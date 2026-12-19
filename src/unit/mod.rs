@@ -1,30 +1,21 @@
 use std::{
-    f64::consts::LN_10,
     fmt::{Display, Write},
     hash::Hash,
-    sync::{LazyLock, MappedRwLockReadGuard, RwLock, RwLockReadGuard},
+    sync::LazyLock,
 };
 
-use cranelift::codegen::gimli::write::UnitId;
-use itertools::Itertools;
 use noisy_float::types::{N64, n64};
-use num::{
-    Float, One, Rational, Signed, ToPrimitive, Zero, pow::Pow, rational::Ratio,
-};
+use num::{One, Signed, ToPrimitive, Zero, pow::Pow, rational::Ratio};
 use thiserror::Error;
 
 use crate::{
-    core::{
-        consed::{ConcurrentConsed, Consed},
-        util::to_superscript,
-        value::Value,
-    },
+    core::{consed::ConcurrentConsed, util::to_superscript, value::Value},
     expr::{
         Expr, FoldedOperand, Operand,
         dag::{Leaf, Operation},
     },
     id,
-    unit::defs::{UNITLESS, ton},
+    unit::defs::UNITLESS,
 };
 
 pub mod defs;
@@ -270,9 +261,10 @@ impl Quantity {
             .expect("Prefixalize can only be used on scalars")
             .norm()
             .log10();
-        let rounded_mag = (mag as i32).div_floor(3) * 3;
+        let rounded_mag = ((mag / 3.0).floor() as i32 * 3).clamp(-30, 30);
 
         let scale = 10.0f64.pow(rounded_mag);
+        println!("{}", rounded_mag);
 
         fn prefixalize_inner(unit: Unit, rounded_mag: i32) -> Option<Unit> {
             let scale = 10.0f64.pow(rounded_mag);
@@ -306,12 +298,12 @@ impl Quantity {
             };
 
             match unit {
-                Unit::Base { symbol, dimension } => Some(Unit::Linear {
+                Unit::Base { symbol, .. } => Some(Unit::Linear {
                     symbol: format!("{}{}", prefix, symbol).leak(),
                     base: Box::leak(Box::new(unit)),
                     scale: n64(scale),
                 }),
-                Unit::Derived { symbol, base } => Some(Unit::Linear {
+                Unit::Derived { symbol, .. } => Some(Unit::Linear {
                     symbol: format!("{}{}", prefix, symbol).leak(),
                     base: Box::leak(Box::new(unit)),
                     scale: n64(scale),
@@ -331,7 +323,7 @@ impl Quantity {
 
                     Some(Unit::Composed(COMPOSITIONS.insert(comp)))
                 }
-                Unit::Linear { symbol, base, scale: prev } => {
+                Unit::Linear { symbol, scale: prev, .. } => {
                     Some(Unit::Linear {
                         symbol: format!("{}{}", prefix, symbol).leak(),
                         // TODO: as obvious, this is terrible. We want refcounted units probably
@@ -339,13 +331,16 @@ impl Quantity {
                         scale: n64(scale) * prev,
                     })
                 }
-                Unit::Affine { symbol, base, offset, scale } => return None,
-                Unit::Logarithmic { symbol, reference, base } => return None,
+                Unit::Affine { .. } => todo!(),
+                Unit::Logarithmic { .. } => todo!(),
                 Unit::Unitless => return None,
             }
         }
 
-        let unit = prefixalize_inner(self.unit(), rounded_mag).unwrap();
+        let Some(unit) = prefixalize_inner(self.unit(), rounded_mag) else {
+            return self.clone();
+        };
+
         let value = self.0.clone() / scale;
 
         Quantity(value, unit)
@@ -683,14 +678,14 @@ impl Dimensioned for Expr {
                         Operation::Imag(_) => todo!(),
                         Operation::Norm(_) => todo!(),
                         Operation::Sign(_) => todo!(),
-                        Operation::Pow { base, exp } => todo!(),
-                        Operation::Log { base, arg } => todo!(),
+                        Operation::Pow { .. } => todo!(),
+                        Operation::Log { .. } => todo!(),
                         Operation::Transpose(_) => todo!(),
                         Operation::Det(_) => todo!(),
                         Operation::Rank(_) => todo!(),
                         Operation::Trace(_) => todo!(),
-                        Operation::Index { tensor, at } => todo!(),
-                        Operation::Conditional { cond, pass, fail } => todo!(),
+                        Operation::Index { .. } => todo!(),
+                        Operation::Conditional { .. } => todo!(),
                     },
                     Operand::Wildcard(_) => unreachable!(),
                 })

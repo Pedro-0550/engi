@@ -2,12 +2,13 @@ use num::pow::Pow;
 
 use crate::simplify::pattern::{
     Condition, Rule, Wildcard, acos, acosh, asin, asinh, atan, atanh, cos,
-    cosh, ln, log, sin, sinh, tan, tanh,
+    cosh, sin, sinh, tan, tanh,
 };
 
 macro_rules! wildcards {
     ($($var:ident),* $(,)?) => {
         $(
+            #[allow(non_upper_case_globals)]
             const $var: Wildcard = Wildcard::from(${index()} as usize);
         )*
     };

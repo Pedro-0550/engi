@@ -611,7 +611,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rayon",
- "simba",
  "syn 3.0.9",
  "tabled",
  "thiserror",

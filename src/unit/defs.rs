@@ -4,7 +4,7 @@ use std::f64::consts::{E, PI};
 
 use noisy_float::types::n64;
 
-use crate::unit::{self, Dimension, Unit};
+use crate::unit::{Dimension, Unit};
 
 macro_rules! prefixes {
     (

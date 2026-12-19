@@ -177,16 +177,16 @@ impl Expr {
                 Operation::Conj((re, im)) => (*re, bcx.ins().fneg(*im)),
                 Operation::Arg((re, im)) => (fns.arg(bcx, *re, *im), bcx.ins().f64const(0.0)),
                 Operation::Norm((re, im)) => (fns.norm(bcx, *re, *im), bcx.ins().f64const(0.0)),
-                Operation::Sign((re, im)) => todo!(),
-                Operation::Real((re, im)) => (*re, bcx.ins().f64const(0.0)),
-                Operation::Imag((re, im)) => (*im, bcx.ins().f64const(0.0)),
+                Operation::Sign(..) => todo!(),
+                Operation::Real((re, _)) => (*re, bcx.ins().f64const(0.0)),
+                Operation::Imag((_, im)) => (*im, bcx.ins().f64const(0.0)),
                 Operation::Pow { base: (base_re, base_im), exp: (exp_re, exp_im) } => fns.powc(bcx, *base_re, *base_im, *exp_re, *exp_im),
                 Operation::Log { base: (base_re, base_im), arg: (arg_re, arg_im) } => {
                     let (a_re, a_im) = fns.ln(bcx, *arg_re, *arg_im);
                     let (b_re, b_im) = fns.ln(bcx, *base_re, *base_im);
                     fns.div(bcx, a_re, a_im, b_re, b_im)
                 }
-                Operation::Atan2 { x, y } => todo!(),
+                Operation::Atan2 { .. } => todo!(),
                 Operation::Transpose(_) => todo!(),
                 Operation::Det(_) => todo!(),
                 Operation::Rank(_) => todo!(),
@@ -194,7 +194,7 @@ impl Expr {
                 Operation::Conditional { cond: _, pass: _, fail: _ } => {
                     todo!()
                 }
-                Operation::Index { tensor, at } => todo!(),
+                Operation::Index { .. } => todo!(),
             },
         }, |_bcx, _, _c| todo!());
 
@@ -299,6 +299,7 @@ macro_rules! impl_math_fns {
             }
 
             $(
+                #[allow(unused)]
                 fn $unary(&self, bcx: &mut FunctionBuilder<'_>, re: Value, im: Value) -> (Value, Value) {
                     let call = bcx.ins().call(self.$unary, &[re, im]);
                     let z = bcx.inst_results(call);
@@ -307,6 +308,7 @@ macro_rules! impl_math_fns {
             )*
 
             $(
+                #[allow(unused)]
                 fn $unary_to_r(&self, bcx: &mut FunctionBuilder<'_>, re: Value, im: Value) -> Value {
                     let call = bcx.ins().call(self.$unary_to_r, &[re, im]);
                     bcx.inst_results(call)[0]
@@ -314,6 +316,7 @@ macro_rules! impl_math_fns {
             )*
 
             $(
+                #[allow(unused)]
                 fn $binary(&self, bcx: &mut FunctionBuilder<'_>, a_re: Value, a_im: Value, b_re: Value, b_im: Value) -> (Value, Value) {
                     let call = bcx.ins().call(self.$binary, &[a_re, a_im, b_re, b_im]);
                     let z = bcx.inst_results(call);

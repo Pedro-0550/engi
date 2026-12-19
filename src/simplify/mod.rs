@@ -4,13 +4,11 @@ use std::{
     collections::HashSet,
     hash::Hash,
     mem::{self, variant_count},
-    ops::Index,
 };
 
 use ahash::{AHashMap, AHashSet};
 use itertools::Itertools;
-use kinded::Kinded;
-use num::{Zero, complex::ComplexFloat, pow::Pow as _};
+use num::pow::Pow as _;
 
 use crate::{
     core::{
@@ -42,7 +40,7 @@ mod test;
 
 /* --------------------------------- STRUCTS -------------------------------- */
 
-id!(pub(crate) ClassId);
+id!(pub ClassId);
 id!(pub(crate) MatchlistCursor);
 
 #[derive(Hash, PartialEq, Eq, Clone)]
@@ -114,7 +112,7 @@ impl Analysis {
 
         match (&self.qty, other.qty) {
             (None, Some(other)) => {
-                self.qty.insert(other);
+                self.qty = Some(other);
                 true
             }
             // This is true because it implies that the other side gained information as well, even if we dont mutate it here.
@@ -191,7 +189,6 @@ impl EquivalencyGraph {
 
     fn add(&mut self, built_op: BuiltOperand) -> ClassId {
         let next_id = self.classes.next();
-        let kind = built_op.kind();
 
         let canon_op = match built_op {
             Operand::Operation(o) => {
@@ -330,7 +327,7 @@ impl EquivalencyGraph {
                     Operation::Conditional { cond: _, pass: _, fail: _ } => {
                         return None;
                     }
-                    Operation::Index { tensor, at } => todo!(),
+                    Operation::Index { .. } => todo!(),
                 },
             ),
             Operand::Matrix(_) => todo!(),
@@ -1045,7 +1042,7 @@ impl FetchedOperand<'_> {
                 Operation::Rank(_) => todo!(),
                 Operation::Trace(_) => todo!(),
                 Operation::Conditional { .. } => todo!(),
-                Operation::Index { tensor, at } => 1,
+                Operation::Index { .. } => 1,
             },
             Operand::Matrix(_) => todo!(),
             Operand::Wildcard(_) => unreachable!(),

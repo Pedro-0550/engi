@@ -1,4 +1,25 @@
-use super::*;
+use std::mem;
+
+use ahash::{HashSet, HashSetExt};
+use engi_macros::relation;
+use itertools::Itertools;
+use petgraph::{
+    algo::{maximum_matching, tarjan_scc},
+    graphmap::{DiGraphMap, UnGraphMap},
+};
+use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
+
+use crate as engi;
+use crate::{
+    core::indexed::Indexed,
+    expr::Expr,
+    id,
+    model::{
+        AssembledModel, Associated, Condition, ConnectorId, System,
+        eq::Equation,
+    },
+    symbol::Symbol,
+};
 
 #[derive(Debug, Clone)]
 pub struct CompiledSystem {

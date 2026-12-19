@@ -1,9 +1,4 @@
-use std::{
-    fmt::{self, Debug, Display, Formatter, Pointer},
-    mem::discriminant,
-};
-
-use cranelift::codegen::ir::Opcode;
+use std::fmt::{self, Debug, Display, Formatter};
 
 use super::{
     Operand,
@@ -12,7 +7,7 @@ use super::{
 use crate::{
     core::util::to_superscript,
     expr::{
-        Expr, FetchedOperand, OperandKind,
+        Expr,
         dag::OperationKind,
         fmt::Joinabability::{Disjoint, DisjointParens, Joinable, Lhs, Rhs},
     },
@@ -124,7 +119,7 @@ impl Expr {
                     }
                 }
                 Operation::Transpose(_) => Rhs,
-                Operation::Index { tensor, at } => Disjoint,
+                Operation::Index { .. } => Disjoint,
             },
             Operand::Wildcard(_) => Joinable,
         }
@@ -310,9 +305,9 @@ impl Display for Expr {
                     Operation::Det(_) => todo!(),
                     Operation::Rank(_) => todo!(),
                     Operation::Trace(_) => todo!(),
-                    Operation::Conditional { cond, pass, fail } => todo!(),
+                    Operation::Conditional { .. } => todo!(),
                     Operation::Index { tensor, at } => {
-                        fmt_inner(expr, *tensor, f);
+                        fmt_inner(expr, *tensor, f)?;
                         write!(f, "[{at}]")
                     }
                 },

@@ -201,7 +201,7 @@ impl FoldedOperand<'_, Shape, ()> {
                     );
                     *pass
                 }
-                Operation::Index { tensor, at } => {
+                Operation::Index { tensor, .. } => {
                     if tensor.is_vec() {
                         Shape::SCALAR
                     } else {

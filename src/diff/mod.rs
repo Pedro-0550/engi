@@ -1,5 +1,3 @@
-use num::Zero;
-
 use crate::{
     expr::{
         Expr, Operand,
@@ -62,8 +60,8 @@ impl Expr {
                                 (ctx.zero(), ctx.zero())
                             }
                         }
-                        Leaf::Constant(constant) => (ctx.zero(), ctx.zero()),
-                        Leaf::Quantity(quantity) => (ctx.zero(), ctx.zero()),
+                        Leaf::Constant(..) => (ctx.zero(), ctx.zero()),
+                        Leaf::Quantity(..) => (ctx.zero(), ctx.zero()),
                     },
                     Operand::Matrix(_) => todo!(),
                     Operand::Operation(o) => match o {
@@ -140,7 +138,7 @@ impl Expr {
 
                             (ctx.mul(df_u, *du), ctx.mul(df_u, *du_conj))
                         }
-                        Operation::Atan2 { x, y } => todo!(),
+                        Operation::Atan2 { .. } => todo!(),
                         Operation::Sinh((u, du, du_conj)) => {
                             let u = ctx.import(self, *u);
                             (
@@ -306,8 +304,8 @@ impl Expr {
                         Operation::Det(_) => todo!(),
                         Operation::Rank(_) => todo!(),
                         Operation::Trace(_) => todo!(),
-                        Operation::Index { tensor, at } => todo!(),
-                        Operation::Conditional { cond, pass, fail } => {
+                        Operation::Index { .. } => todo!(),
+                        Operation::Conditional { .. } => {
                             todo!()
                         }
                     },

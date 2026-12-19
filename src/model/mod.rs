@@ -1,40 +1,23 @@
 use core::panic;
 use std::{
     cell::{Ref, RefCell, RefMut},
-    collections::HashSet,
     fmt::Debug,
     hash::Hash,
-    marker::PhantomData,
-    mem::{self, variant_count},
 };
 
 use ahash::{AHashMap, AHashSet};
-use engi_macros::relation;
-use itertools::Itertools;
-use petgraph::{
-    algo::{maximum_matching, tarjan_scc},
-    graphmap::{DiGraphMap, UnGraphMap},
-};
-use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use tabled::Table;
 
 use crate::{
-    self as engi,
-    core::{
-        indexed::{Indexed, Size},
-        value::Value,
-    },
+    core::value::Value,
     expr::Expr,
-    id,
     model::{
         eq::{Constraint, Equation},
         solve::{
             AssembledInterfaceSolution, AssembledModelSolution,
             InterfaceSolution, ModelSolution,
         },
-        state::{StatefulView, States},
     },
-    symbol::{Symbol, constants::q},
+    symbol::Symbol,
     unit::Quantity,
 };
 
@@ -46,6 +29,7 @@ pub mod io;
 pub mod solve;
 pub mod state;
 
+#[cfg(test)]
 mod test;
 
 /* --------------------------------- TRAITS --------------------------------- */
@@ -122,9 +106,14 @@ pub trait InterfaceBuilder {
     }
 }
 
+pub struct VariableMeta {
+    ident: String,
+    desc: &'static str,
+}
+
 pub struct InterfaceMeta {
     pub ident: &'static str,
-    pub connectors: Vec<String>,
+    pub connectors: Vec<VariableMeta>,
 }
 
 pub trait Interface {
@@ -205,7 +194,7 @@ pub trait ModelBuilder {
 
 pub struct ModelMeta {
     pub ident: &'static str,
-    pub variables: Vec<String>,
+    pub variables: Vec<VariableMeta>,
     pub submodels: Vec<(String, ModelMeta)>,
     pub interfaces: Vec<(String, InterfaceMeta)>,
 }
@@ -235,7 +224,7 @@ pub trait Setup: Model {
 }
 
 impl<M: Model> Setup for M {
-    default fn setup(b: &Self::Builder<'_>) {}
+    default fn setup(_: &Self::Builder<'_>) {}
 }
 
 #[derive(Debug, Clone, PartialEq)]

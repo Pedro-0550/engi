@@ -8,19 +8,11 @@
 #![feature(never_type)]
 #![feature(const_convert)]
 #![feature(option_zip)]
-#![feature(mapped_lock_guards)]
 #![feature(const_default)]
 #![feature(unboxed_closures)]
 #![feature(fn_traits)]
 #![feature(macro_metavar_expr_concat)]
-#![feature(int_roundings)]
-#![feature(slice_concat_trait)]
 #![feature(associated_type_defaults)]
-#![feature(temporary_niche_types)]
-#![feature(const_cmp)]
-#![feature(const_heap)]
-#![feature(derive_const)]
-#![warn(unused_crate_dependencies)]
 
 pub use tabled;
 
@@ -53,6 +45,6 @@ pub mod prelude {
             eq::{Constraint, Equation},
             state::{Stateful, StatefulView},
         },
-        unit::{Quantity, defs::*, ops::*},
+        unit::{Quantity, defs::*},
     };
 }

@@ -3,7 +3,6 @@
 use std::{mem, ops::Neg};
 
 // use cranelift::codegen::ir::Constant;
-use kinded::Kinded;
 use num::{complex::Complex64, pow::Pow};
 
 use crate::{
@@ -18,10 +17,7 @@ use crate::{
         shape::Shape,
     },
     id,
-    simplify::{
-        ClassId, EquivalencyClass, EquivalencyDag, EquivalencyGraph,
-        Substitution,
-    },
+    simplify::{ClassId, EquivalencyClass, EquivalencyGraph, Substitution},
     symbol::{
         Symbol,
         constants::{Constant, e},
@@ -36,7 +32,7 @@ type Registers = Indexed<Vec<ClassId>, RegisterId>;
 pub const WILDCARD_COUNT: usize = 4;
 
 id!(pub Wildcard, u8);
-id!(pub(crate) RegisterId);
+id!(pub RegisterId);
 
 pub struct Program {
     code: Vec<Instruction>,

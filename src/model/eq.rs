@@ -1,10 +1,9 @@
-use std::{fmt::Display, slice::Concat};
+use std::fmt::Display;
 
 use crate::{
     expr::Expr,
     model::state::{Stateable, Stateful, States},
     symbol::Symbol,
-    unit::Dimensioned,
 };
 
 /* --------------------------------- STRUCTS -------------------------------- */

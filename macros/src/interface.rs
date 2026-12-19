@@ -1,8 +1,7 @@
 use itertools::Itertools;
 use proc_macro2::{Span, TokenStream};
 use syn::{
-    Attribute, Expr, Field, Generics, Ident, ItemStruct, LitStr, Type,
-    Visibility,
+    Expr, Field, Generics, Ident, ItemStruct, LitStr, Type, Visibility,
     parse::{Parse, Parser},
 };
 use template_quote::quote;
@@ -75,14 +74,14 @@ impl InterfaceField {
     fn vis(&self) -> Visibility {
         match self {
             InterfaceField::Connector(f, ..) => f.vis.clone(),
-            InterfaceField::Stateful { s, inner } => inner.vis(),
+            InterfaceField::Stateful { inner, .. } => inner.vis(),
         }
     }
 
     fn ident(&self) -> Ident {
         match self {
             InterfaceField::Connector(f, ..) => f.ident.clone().unwrap(),
-            InterfaceField::Stateful { s, inner } => inner.ident(),
+            InterfaceField::Stateful { inner, .. } => inner.ident(),
         }
     }
 
@@ -139,7 +138,7 @@ impl TryFrom<Field> for InterfaceField {
 
             match (&mut interface_field, curr_field) {
                 (None, Some(f)) => {
-                    interface_field.insert(f);
+                    interface_field = Some(f);
                 }
                 (Some(_), Some(_)) => {
                     return Err(syn::Error::new_spanned(
@@ -191,7 +190,7 @@ fn emit_solution(i: &Interface) -> Result<TokenStream, syn::Error> {
             InterfaceField::Connector(..) => {
                 quote! { engi::unit::Quantity }
             }
-            InterfaceField::Stateful { s, inner } => {
+            InterfaceField::Stateful { s, .. } => {
                 quote! { engi::model::state::Stateful<Quantity, #s> }
             }
         }
@@ -205,7 +204,7 @@ fn emit_solution(i: &Interface) -> Result<TokenStream, syn::Error> {
                 cursor.connector += 1;
                 sol
             },
-            InterfaceField::Stateful { s, inner } => quote! {
+            InterfaceField::Stateful { inner, .. } => quote! {
                 engi::model::state::Stateful::from_fn(|_| { #{ solution_disassembly(*inner.clone()) } })
             },
         }
@@ -242,7 +241,7 @@ fn emit_solution(i: &Interface) -> Result<TokenStream, syn::Error> {
 fn emit_builder(i: &Interface) -> Result<TokenStream, syn::Error> {
     fn builder_ty(f: InterfaceField) -> TokenStream {
         match f {
-            InterfaceField::Connector(f, _) => {
+            InterfaceField::Connector(..) => {
                 quote! { engi::model::ConnectorBuilder<'s> }
             }
             InterfaceField::Stateful { s, inner } => {
@@ -313,7 +312,7 @@ fn emit_template(i: &Interface) -> Result<TokenStream, syn::Error> {
 
     fn template_ty(f: InterfaceField) -> TokenStream {
         match f {
-            InterfaceField::Connector(f, _) => {
+            InterfaceField::Connector(..) => {
                 quote! { Option<engi::unit::Quantity> }
             }
             InterfaceField::Stateful { s, inner } => {
@@ -387,7 +386,7 @@ fn emit_interface_impl(i: &Interface) -> TokenStream {
                 cursor.connector += 1;
                 builder
             },
-            InterfaceField::Stateful { s, inner } => quote! {
+            InterfaceField::Stateful { inner, .. } => quote! {
                 engi::model::state::Stateful::from_fn(|_| { #{ builder(*inner.clone()) } })
             },
         }
@@ -398,7 +397,7 @@ fn emit_interface_impl(i: &Interface) -> TokenStream {
             InterfaceField::Connector(..) => quote! {
                 connectors.push(#access)
             },
-            InterfaceField::Stateful { s, inner } => quote! {
+            InterfaceField::Stateful { inner, .. } => quote! {
                 // TODO: we need to add level-specific s variable ident when recursing stateful, so it dosent get shadowed
 
                 for __state in self.#{&inner.ident()} {
@@ -410,8 +409,11 @@ fn emit_interface_impl(i: &Interface) -> TokenStream {
 
     fn meta(f: InterfaceField, prefix: TokenStream) -> TokenStream {
         match f {
-            InterfaceField::Connector(f, ..) => quote! {
-                connectors.push(format!("{}{}", stringify!(#{&f.ident}), #prefix))
+            InterfaceField::Connector(f, a) => quote! {
+                connectors.push(engi::model::VariableMeta {
+                    ident: format!("{}{}", stringify!(#{&f.ident}), #prefix),
+                    desc: #{&a.desc}
+                })
             },
             InterfaceField::Stateful { s, inner } => quote! {
                 for var in <#s as engi::model::state::States>::VARIANTS {

@@ -1,7 +1,5 @@
 use super::*;
-use crate::unit::defs::{
-    B, Hz, J, K, Np, V, W, dB, eV, m, mNp, mV, mW, oC, s, μV,
-};
+use crate::unit::defs::{B, Hz, J, K, Np, V, W, dB, eV, m, mV, mW, oC, s, μV};
 
 /* -------------------------------- FUNCTIONS ------------------------------- */
 

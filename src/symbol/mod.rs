@@ -1,13 +1,9 @@
-use std::{
-    fmt::Display,
-    hash::Hash,
-    sync::{LazyLock, RwLock},
-};
+use std::{fmt::Display, hash::Hash, sync::LazyLock};
 
 use bon::Builder;
 
 use crate::{
-    core::consed::{ConcurrentConsed, Consed},
+    core::consed::ConcurrentConsed,
     expr::shape::Shape,
     id,
     symbol::symbol_builder::IsComplete,
@@ -55,7 +51,7 @@ struct Meta {
 }
 
 #[derive(PartialEq, Clone, Debug, Copy, Hash, Eq, PartialOrd, Ord)]
-pub struct Symbol(pub(crate) MetaId);
+pub struct Symbol(MetaId);
 
 #[macro_export]
 macro_rules! symbols {

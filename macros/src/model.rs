@@ -2,11 +2,8 @@ use itertools::Itertools;
 // use proc_macro::ToTokens;
 use proc_macro2::{Span, TokenStream};
 use syn::{
-    Attribute, Data, DataStruct, DeriveInput, Expr, Field, GenericArgument,
-    Generics, Ident, Item, ItemStruct, LitStr, PathArguments, Type, Visibility,
+    Expr, Field, Generics, Ident, ItemStruct, LitStr, Type, Visibility,
     parse::{Parse, Parser},
-    parse_macro_input,
-    token::Token,
 };
 use template_quote::{ToTokens, quote};
 
@@ -72,7 +69,7 @@ impl ModelField {
             ModelField::Submodel(f)
             | ModelField::Interface(f)
             | ModelField::Variable(f, ..) => f.vis.clone(),
-            ModelField::Stateful { s, inner } => inner.vis(),
+            ModelField::Stateful { inner, .. } => inner.vis(),
         }
     }
 
@@ -81,7 +78,7 @@ impl ModelField {
             ModelField::Submodel(f)
             | ModelField::Interface(f)
             | ModelField::Variable(f, ..) => f.ident.clone().unwrap(),
-            ModelField::Stateful { s, inner } => inner.ident(),
+            ModelField::Stateful { inner, .. } => inner.ident(),
         }
     }
 
@@ -141,7 +138,7 @@ impl TryFrom<Field> for ModelField {
 
             match (&mut model_field, curr_field) {
                 (None, Some(f)) => {
-                    model_field.insert(f);
+                    model_field = Some(f);
                 }
                 (Some(_), Some(_)) => {
                     return Err(syn::Error::new_spanned(
@@ -222,7 +219,7 @@ fn emit_solution(m: &Model) -> Result<TokenStream, syn::Error> {
                 quote! { <#{&f.ty} as engi::model::Interface>::Solution }
             }
 
-            ModelField::Variable(f, _) => quote! { engi::unit::Quantity },
+            ModelField::Variable(..) => quote! { engi::unit::Quantity },
 
             ModelField::Stateful { s, inner } => {
                 let ty = solution_ty(*inner.clone());
@@ -250,7 +247,7 @@ fn emit_solution(m: &Model) -> Result<TokenStream, syn::Error> {
                 cursor.variable += 1;
                 sol
             },
-            ModelField::Stateful { s, inner } => quote! {
+            ModelField::Stateful { inner, .. } => quote! {
                 engi::model::state::Stateful::from_fn(|_| { #{ solution_disassembly(*inner.clone()) } })
             },
         }
@@ -297,7 +294,7 @@ fn emit_builder(m: &Model) -> Result<TokenStream, syn::Error> {
             ModelField::Interface(f) => {
                 quote! { <#{&f.ty} as engi::model::Interface>::Builder<'s> }
             }
-            ModelField::Variable(f, _) => {
+            ModelField::Variable(..) => {
                 quote! { engi::model::VariableBuilder<'s> }
             }
             ModelField::Stateful { s, inner } => {
@@ -376,7 +373,7 @@ fn emit_template(m: &Model) -> Result<TokenStream, syn::Error> {
             ModelField::Interface(f) => {
                 quote! { <#{&f.ty} as engi::model::Interface>::Template }
             }
-            ModelField::Variable(f, _) => {
+            ModelField::Variable(..) => {
                 quote! { Option<engi::unit::Quantity> }
             }
             ModelField::Stateful { s, inner } => {
@@ -467,7 +464,7 @@ fn emit_model_impl(m: &Model) -> TokenStream {
                 cursor.variable += 1;
                 builder
             },
-            ModelField::Stateful { s, inner } => quote! {
+            ModelField::Stateful { inner, .. } => quote! {
                 engi::model::state::Stateful::from_fn(|_| { #{ builder(*inner.clone()) } })
             },
         }
@@ -484,7 +481,7 @@ fn emit_model_impl(m: &Model) -> TokenStream {
             ModelField::Variable(..) => quote! {
                 variables.push(#access)
             },
-            ModelField::Stateful { s, inner } => quote! {
+            ModelField::Stateful { inner, .. } => quote! {
                 for __state in self.#{&inner.ident()} {
                     #{&assemble(*inner.clone(), quote!{__state})}
                 }
@@ -500,8 +497,11 @@ fn emit_model_impl(m: &Model) -> TokenStream {
             ModelField::Interface(f) => quote! {
                 interfaces.push((format!("{}{}", stringify!(#{&f.ident}), #prefix), <#{&f.ty} as engi::model::Interface>::meta()))
             },
-            ModelField::Variable(f, ..) => quote! {
-                variables.push(format!("{}{}", stringify!(#{&f.ident}), #prefix))
+            ModelField::Variable(f, a) => quote! {
+                variables.push(engi::model::VariableMeta {
+                    ident: format!("{}{}", stringify!(#{&f.ident}), #prefix),
+                    desc: #{&a.desc}
+                })
             },
             ModelField::Stateful { s, inner } => quote! {
                 for var in <#s as engi::model::state::States>::VARIANTS {

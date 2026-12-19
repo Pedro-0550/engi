@@ -1,7 +1,6 @@
 use std::fmt::Debug;
 
 use ahash::AHashMap;
-use tabled::Table;
 
 use crate::{
     core::value::Value,

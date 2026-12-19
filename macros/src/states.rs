@@ -1,10 +1,8 @@
 use convert_case::{Case, Casing};
 use proc_macro2::{Span, TokenStream};
 use syn::{
-    Data, DataEnum, DataStruct, DeriveInput, Field,
-    Fields::Named,
-    GenericParam, Generics, Ident, TypeParam, Visibility, WhereClause,
-    WherePredicate,
+    Data, DataEnum, DeriveInput, Field, GenericParam, Generics, Ident,
+    Visibility, WhereClause, WherePredicate,
     parse::{Parse, Parser},
 };
 use template_quote::quote;
@@ -14,7 +12,7 @@ use crate::suffix_ident;
 pub fn derive_states(
     input: proc_macro::TokenStream,
 ) -> Result<TokenStream, syn::Error> {
-    let DeriveInput { vis, ident, generics, data, .. } =
+    let DeriveInput { ident, generics, data, .. } =
         DeriveInput::parse.parse(input)?;
 
     let Data::Enum(DataEnum { variants, .. }) = data else {

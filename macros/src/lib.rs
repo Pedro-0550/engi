@@ -1,22 +1,6 @@
-#![feature(proc_macro_totokens)]
-#![feature(try_blocks)]
-
-use std::{collections::HashMap, iter::once};
-
-use convert_case::{Case, Casing};
-use itertools::Itertools;
-use proc_macro::{TokenStream, TokenTree};
-use proc_macro2::{Spacing, Span};
-// use quote::{ToTokens, format_ident, quote};
-use syn::{
-    BinOp, Data, DataStruct, DeriveInput, Expr, ExprAssign, ExprBinary,
-    ExprTuple, Field, GenericArgument, Ident, LitStr, PathArguments, Token,
-    Type,
-    parse::{Parse, ParseBuffer, ParseStream, Parser},
-    parse_macro_input,
-    punctuated::Punctuated,
-};
-use template_quote::quote;
+use proc_macro::TokenStream;
+use proc_macro2::Span;
+use syn::{Field, GenericArgument, Ident, PathArguments, Type};
 
 use crate::{
     interface::derive_interface, model::derive_model, states::derive_states,

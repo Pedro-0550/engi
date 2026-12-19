@@ -1,17 +1,12 @@
 // TODO : convert to wirtinger
 /* --------------------------------- TRAITS --------------------------------- */
 
-use std::fmt::Debug;
-
 use ahash::AHashMap;
 use itertools::Itertools;
-use levenberg_marquardt::{
-    LeastSquaresProblem, LevenbergMarquardt,
-    TerminationReason::{self, NoImprovementPossible},
-};
-use nalgebra::{DMatrix, DVector, Dyn, Matrix, Normed, Owned, Vector, dvector};
+use levenberg_marquardt::{LeastSquaresProblem, LevenbergMarquardt};
+use nalgebra::{DMatrix, DVector, Dyn, Owned};
 use num::{
-    Complex, Zero,
+    Complex,
     complex::{Complex64, c64},
 };
 use rayon::iter::{
@@ -19,7 +14,7 @@ use rayon::iter::{
 };
 
 use crate::{
-    core::value::{EQ_REL_TOL, Value},
+    core::value::Value,
     diff::CompiledWirtinger,
     expr::{Expr, imag, jit::CompiledExpr, real},
     model::{Variable, solve::Solver},

@@ -2,19 +2,17 @@ use core::slice;
 use std::{
     array::{self},
     marker::PhantomData,
-    mem,
     ops::{Add, Deref, Div, Index, Mul, Neg, Sub},
 };
 
-use engi_macros::relation;
 use itertools::Itertools;
 use num::pow::Pow;
 
 use crate::{
-    core::{indexed::Size, util::impl_op_permutations},
+    core::util::impl_op_permutations,
     expr::Expr,
     model::{
-        Connector, ConnectorBuilder, Model, ModelBuilder, Setup, Variable,
+        Connector, ConnectorBuilder, Model, ModelBuilder, Variable,
         VariableBuilder, eq::Equation,
     },
     unit::Quantity,
@@ -428,7 +426,7 @@ macro_rules! impl_stateful_expr_from_stateful {
         where
             S: States,
         {
-            fn from(value: Stateful<$t, S>) -> Self {
+            fn from(_: Stateful<$t, S>) -> Self {
                 todo!()
             }
         }
@@ -437,7 +435,7 @@ macro_rules! impl_stateful_expr_from_stateful {
         where
             S: States,
         {
-            fn from(value: &Stateful<$t, S>) -> Self {
+            fn from(_: &Stateful<$t, S>) -> Self {
                 todo!()
             }
         }

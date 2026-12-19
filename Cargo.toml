@@ -16,7 +16,6 @@ noisy_float = "0.2"
 num = "0.4"
 nalgebra = "0.34"
 approx = "0.5.1"
-simba = "0.9"
 levenberg-marquardt = "0.15"
 
 # jit

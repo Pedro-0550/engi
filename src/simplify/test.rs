@@ -1,5 +1,3 @@
-use std::time::{self, Instant};
-
 use num::pow::Pow;
 
 use crate as engi;
@@ -7,7 +5,6 @@ use crate::expr::{cos, sin};
 use crate::{
     // expr::ops::{cos, cosh, ln, log, sinh},
     // simplify::{Simplify, SimplifyContext, normal::Normalize},
-    symbol::Symbol,
     symbols,
 };
 

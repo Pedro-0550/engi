@@ -9,11 +9,11 @@ use std::{
 use approx::RelativeEq;
 use derive_more::IsVariant;
 use nalgebra::DMatrix;
-use noisy_float::types::{N64, n64};
+use noisy_float::types::n64;
 // use faer::{Mat, Scale, linalg::solvers::DenseSolveCore};
 // use float_eq::{FloatEq, float_eq};
 use num::{
-    Complex, Float, Zero,
+    Complex, Float,
     complex::{Complex64, ComplexFloat, c64},
     pow::Pow,
 };
@@ -22,7 +22,7 @@ use num::{
 use crate::{
     core::{
         indexed::Size,
-        util::{ArcExt, impl_as_variant, impl_op_permutations},
+        util::{impl_as_variant, impl_op_permutations},
     },
     expr::shape::Shape,
 };
@@ -156,6 +156,7 @@ impl Value {
     }
 
     /// Returns the n by n identity matrix, or 1 for n = 1
+    #[allow(unused)]
     fn identity(n: usize) -> Value {
         if n == 1 {
             1.0.into()
@@ -165,6 +166,7 @@ impl Value {
     }
 
     /// Returns the n by n zero matrix, or 0 for n = 1
+    #[allow(unused)]
     fn zero(n: usize) -> Value {
         if n == 1 {
             0.0.into()

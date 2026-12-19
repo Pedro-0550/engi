@@ -1,16 +1,14 @@
 use std::array;
 
 use tabled::{
-    builder::{self, Builder},
+    builder::Builder,
     grid::config::HorizontalLine,
     settings::{Alignment, Highlight, Modify, Style, Theme, object::Rows},
 };
 
 use crate::model::{
-    AssembledModel, InterfaceMeta, Model, ModelMeta,
-    solve::{
-        AssembledInterfaceSolution, AssembledModelSolution, InterfaceSolution,
-    },
+    InterfaceMeta, Model, ModelMeta,
+    solve::{AssembledInterfaceSolution, AssembledModelSolution},
 };
 
 pub trait Exporter {
@@ -27,7 +25,7 @@ impl Exporter for TerminalExporter {
     fn export<M: Model>(&self, solution: AssembledModelSolution) {
         let mut b = Builder::new();
 
-        b.push_record(["Variable", "Value", "Unit"]);
+        b.push_record(["Variable", "Value", "Unit", "Description"]);
 
         fn append_model(
             b: &mut Builder,
@@ -36,18 +34,20 @@ impl Exporter for TerminalExporter {
             subheaders: &mut Vec<usize>,
         ) {
             subheaders.push(b.count_records());
-            b.push_record(array::repeat::<_, 3>(format!(
+            b.push_record(array::repeat::<_, 4>(format!(
                 "{}: {}",
                 sol.name, meta.ident
             )));
 
-            for (qty, ident) in sol.variables.iter().zip(meta.variables.iter())
+            for (qty, var_meta) in
+                sol.variables.iter().zip(meta.variables.iter())
             {
                 let prefixalized = qty.prefixalize();
                 b.push_record([
-                    ident.to_owned(),
+                    var_meta.ident.to_owned(),
                     format!("{:.3}", prefixalized.value()),
                     prefixalized.unit().to_string(),
+                    var_meta.desc.to_owned(),
                 ]);
             }
 
@@ -79,19 +79,20 @@ impl Exporter for TerminalExporter {
         ) {
             subheaders.push(b.count_records());
 
-            b.push_record(array::repeat::<_, 3>(format!(
+            b.push_record(array::repeat::<_, 4>(format!(
                 "{}: {}",
                 name, meta.ident
             )));
 
-            for (qty, ident) in
+            for (qty, conn_meta) in
                 sol.connectors.iter().zip(meta.connectors.iter())
             {
                 let prefixalized = qty.prefixalize();
                 b.push_record([
-                    (**ident).to_owned(),
+                    conn_meta.ident.to_owned(),
                     format!("{:.3}", prefixalized.value()),
                     prefixalized.unit().to_string(),
+                    conn_meta.desc.to_owned(),
                 ]);
             }
         }

@@ -2,7 +2,7 @@
 
 use std::fmt::Display;
 
-use crate::unit::{Quantity, Unit, defs::*};
+use crate::unit::{Quantity, defs::*};
 
 macro_rules! constants {
     (
