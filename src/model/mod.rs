@@ -107,8 +107,8 @@ pub trait InterfaceBuilder {
 }
 
 pub struct VariableMeta {
-    ident: String,
-    desc: &'static str,
+    pub ident: String,
+    pub desc: &'static str,
 }
 
 pub struct InterfaceMeta {

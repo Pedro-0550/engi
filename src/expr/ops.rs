@@ -30,7 +30,7 @@ impl_op_permutations!(
     include = [
         bi(&? Expr, * except [Expr]),
         bi(&? Variable, *),
-        bi(&? ConnectorBuilder<'_>, *),
+        bi(&? VariableBuilder<'_>, *),
         bi(&? Leaf, *),
         bi(&? ConnectorBuilder<'_>, *),
         bi(&? Connector, *),

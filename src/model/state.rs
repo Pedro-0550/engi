@@ -486,6 +486,9 @@ impl_op_permutations! {
     ],
     include = [
         bi(&? Stateful<Expr, S>, * except [Stateful<Expr, S>]),
+        bi(&? Stateful<Variable, S>, * except [Stateful<Variable, S>]),
+        bi(&? Stateful<Connector, S>, * except [Stateful<Connector, S>]),
+
         bi(&? Expr, &? Stateful<*, S>)
     ],
     into = Stateful<Expr, S>,
