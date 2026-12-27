@@ -278,8 +278,12 @@ where
             return;
         };
 
+        let first_conn = first.connector();
+
         for state in iter {
-            state.bind(first)
+            let mut model = state.system.model_mut(&state.id.interface.path);
+            let conn = model.variables[state.id.idx];
+            model.equations.push(Equation::new(first_conn, conn));
         }
     }
 }
