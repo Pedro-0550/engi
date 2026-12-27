@@ -132,26 +132,10 @@ impl Value {
     pub const ONE: Value = Value::Scalar(Complex64::ONE);
     pub const I: Value = Value::Scalar(Complex64::I);
 
-    // pub fn domain(&self) -> Domain {
-    //     match self {
-    //         Value::Matrix(_mat) => todo!(),
-    //         Value::Scalar(Complex { re, im }) => {
-    //             Domain::new(Interval::singleton(*re), Interval::singleton(*im))
-    //         }
-    //     }
-    // }
-
     pub fn realize(&self) -> [Value; 2] {
         match self {
             Value::Matrix(_mat) => todo!(),
             Value::Scalar(complex) => [complex.re.into(), complex.im.into()],
-        }
-    }
-
-    pub fn precedence(&self) -> u32 {
-        match self {
-            Value::Matrix(_mat) => 2,
-            Value::Scalar(_complex) => 3,
         }
     }
 

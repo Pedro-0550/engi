@@ -8,6 +8,7 @@ use cranelift::{
             AbiParam, FuncRef, InstBuilder, MemFlagsData, UserFuncName,
             types::F64,
         },
+        isa::CallConv,
         settings::{self, Configurable},
     },
     frontend::{FunctionBuilder, FunctionBuilderContext},
@@ -253,17 +254,17 @@ macro_rules! impl_math_fns {
             $($unary_to_r: FuncRef,)*
             $($binary: FuncRef,)*
         }
-            $(unsafe extern "C" fn $unary(re: f64, im: f64) -> (f64, f64) {
+            $(unsafe extern "sysv64" fn $unary(re: f64, im: f64) -> (f64, f64) {
                 let z = c64(re, im).$unary();
                 (z.re, z.im)
             })*
 
-            $(unsafe extern "C" fn $unary_to_r(re: f64, im: f64) -> f64 {
+            $(unsafe extern "sysv64" fn $unary_to_r(re: f64, im: f64) -> f64 {
                 let x = c64(re, im).$unary_to_r();
                 x
             })*
 
-            $(unsafe extern "C" fn $binary(a_re: f64, a_im: f64, b_re: f64, b_im: f64) -> (f64, f64) {
+            $(unsafe extern "sysv64" fn $binary(a_re: f64, a_im: f64, b_re: f64, b_im: f64) -> (f64, f64) {
                 let z = c64(a_re, a_im).$binary(c64(b_re, b_im));
                 (z.re, z.im)
             })*
@@ -333,7 +334,7 @@ macro_rules! impl_math_fns {
             }
 
             fn new(module: &mut JITModule, bcx: &mut FunctionBuilder<'_>) -> Self {
-                let default_call_conv = module.target_config().default_call_conv;
+                let default_call_conv = CallConv::SystemV;
 
                 let mut unary_sig = module.make_signature();
                 unary_sig.call_conv = default_call_conv;
