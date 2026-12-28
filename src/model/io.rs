@@ -124,7 +124,7 @@ impl Exporter for TerminalExporter {
 
         table.with(theme);
 
-        print!("{}", table)
+        println!("{}", table)
     }
 }
 

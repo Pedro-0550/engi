@@ -22,9 +22,6 @@ impl From<(Size, Size)> for Shape {
 }
 
 impl Shape {
-    // SAFETY:
-    // As of August 2026, 1 is not equal to 0.
-    // If this changes in the future, use checked version instead.
     pub const SCALAR: Self = Shape {
         cols: NonZero::<Size>::new(1).unwrap(),
         rows: NonZero::<Size>::new(1).unwrap(),

@@ -30,7 +30,7 @@ use crate::{
 /// A mathematical expression based on a directed acryllic graph
 ///
 /// The W parameter is used for wildcards, its [`!`] (`never`) by default since wildcards shouldn't be present in
-/// normal expressions, only e-graph patterns, which are of type `Expr<Wildcard>`.
+/// normal expressions, only in e-graph patterns, which are of type `Expr<Wildcard>`.
 #[derive(Clone)]
 pub struct Expr<W = !>
 where

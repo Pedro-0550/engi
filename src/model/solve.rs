@@ -109,9 +109,16 @@ impl SolvedSystem {
 /* -------------------------------------------------------------------------- */
 
 impl System {
+    // TODO: DESPERATELY clean thsi code up. we NEED a way to conciliate vars and connectors,
+    // maybe just a Variable enum which can be Variable::Model or Variable::Connector, and then we can deduplicate a lot of the var/conn specific stuff
+    // although  i think its best to keep the structs separte and add an enum thats used after assembly, so its
+    // still required for fields in interface to be connector and in model to be variable. and then you cna have an enum "Object" with Object::Variable and Object::Connector
+    // we also need to clean up the meta stuff and i think we should take one approach once and for all: all in macro or all in rutime
+    // probably all in runtime to keep compile times to a minimum, and macros are annoying to maintain
     pub fn solve(&self, solver: impl Solver) -> SolvedSystem {
         let mut knowns = AHashMap::new();
         let mut guesses = AHashMap::new();
+        let mut bound_exprs = AHashMap::new();
 
         for (id, assoc) in self.var_association.borrow().iter() {
             let var = self.model(&id.path).variables[id.idx];
@@ -129,6 +136,8 @@ impl System {
                         try { expr.as_single()?.as_leaf()?.as_quantity()? }
                     {
                         knowns.insert(var, qty.value().clone());
+                    } else {
+                        bound_exprs.insert(var, expr.clone());
                     }
                 }
             }
@@ -155,6 +164,8 @@ impl System {
                         try { expr.as_single()?.as_leaf()?.as_quantity()? }
                     {
                         knowns.insert(conn.variable, qty.value().clone());
+                    } else {
+                        bound_exprs.insert(conn.variable, expr.clone());
                     }
                 }
             }
@@ -162,17 +173,44 @@ impl System {
 
         let models = self.models.clone().into_inner();
         let compiled = self.clone().compile();
+        let mut bindings = knowns
+            .iter()
+            .map(|(var, val)| (var.0, val.clone().into()))
+            .collect();
+
+        for (var, mut expr) in bound_exprs {
+            if let Some(subbed) = expr.substituted(&bindings) {
+                expr = subbed;
+            }
+            expr = expr.simplified();
+
+            if let Some(c) =
+                try { expr.as_single()?.as_leaf()?.as_constant()? }
+            {
+                knowns.insert(
+                    var,
+                    c.quantity().value().clone(),
+                );
+            } else if let Some(qty) =
+                try { expr.as_single()?.as_leaf()?.as_quantity()? }
+            {
+                knowns.insert(var, qty.value().clone());
+            }
+
+            log::info!("binding bound-expr var {} as {expr}", var.symbol());
+            bindings.insert(var.symbol(), expr);
+        }
+
+        log::info!("Final bindings:");
+        for (sym, expr) in &bindings {
+            log::info!("{sym} -> {expr}");
+        }
 
         for mut block in compiled.blocks.into_iter().rev() {
             info!(
                 "Starting work on new block with <green>{}</> equations",
                 block.len()
             );
-
-            let bindings = knowns
-                .iter()
-                .map(|(var, val)| (var.0, val.clone().into()))
-                .collect();
 
             info!("Simplifying");
 
@@ -211,14 +249,19 @@ impl System {
 
             if let Some(e) = solution.err {
                 error!("Solver failed! Stopped at:");
-                for (Variable(s), x_i) in solution.x {
+                for (Variable(s), x_i) in &solution.x {
                     error!("{s} => {x_i:.3e}");
                 }
                 error!("Solver failed with error `{e}`");
-                panic!()
+                // panic!()
             }
 
             info!("Solver done");
+
+            for (var, val) in &solution.x {
+                bindings.insert(var.0, val.clone().into());
+            }
+
             knowns.extend(solution.x);
 
             // propagate solutions over equality connectors

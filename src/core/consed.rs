@@ -146,18 +146,6 @@ where
         self.cons.contains_key(val)
     }
 
-    // pub fn insert_with(&mut self, val: T, key: Key) -> Insertion<Key, Idx> {
-    //     if let Some(existing) = self.cons.get(&val) {
-    //         Insertion::Existed(*existing)
-    //     } else {
-    //         let idx = self.next.fetch_add(1, Ordering::SeqCst);
-    //         self.values.con_push(val.clone());
-    //         self.cons.insert(val, key);
-
-    //         Insertion::Added(idx.into())
-    //     }
-    // }
-
     pub fn key(&self, v: &T) -> Option<Ref<'_, T, Key>> {
         self.cons.get(v)
     }

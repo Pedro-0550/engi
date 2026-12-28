@@ -34,7 +34,7 @@ impl Wirtinger {
 }
 
 impl Expr {
-    /// Takes the partial derivative of this expression, with respect to the given symbol.
+    /// Takes the partial Wirtinger derivative of this expression, with respect to the given symbol.
     ///
     /// The derivative is simplified before being returned.
     ///
