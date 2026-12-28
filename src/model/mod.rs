@@ -351,7 +351,7 @@ impl<'s> ConnectorBuilder<'s> {
         let mut expr = expr.into();
 
         if let Some(qty) = try { expr.as_single()?.as_leaf()?.as_quantity()? } {
-            expr = qty.clone().normalize().into()
+            expr = qty.clone().normalized().into()
         }
 
         let None = self
@@ -367,12 +367,10 @@ impl<'s> ConnectorBuilder<'s> {
     }
 
     pub fn guess(&self, qty: impl Into<Quantity>) {
-        let None = self
-            .system
-            .conn_association
-            .borrow_mut()
-            .insert(self.id.clone(), Associated::Guess(qty.into().normalize()))
-        else {
+        let None = self.system.conn_association.borrow_mut().insert(
+            self.id.clone(),
+            Associated::Guess(qty.into().normalized()),
+        ) else {
             panic!(
                 "Connector already has associated guess or binding, cannot add a guess"
             )
@@ -426,7 +424,7 @@ impl<'s> VariableBuilder<'s> {
         let mut expr = expr.into();
 
         if let Some(qty) = try { expr.as_single()?.as_leaf()?.as_quantity()? } {
-            expr = qty.clone().normalize().into()
+            expr = qty.clone().normalized().into()
         }
 
         let None = self
@@ -442,12 +440,10 @@ impl<'s> VariableBuilder<'s> {
     }
 
     pub fn guess(&self, qty: impl Into<Quantity>) {
-        let None = self
-            .system
-            .var_association
-            .borrow_mut()
-            .insert(self.id.clone(), Associated::Guess(qty.into().normalize()))
-        else {
+        let None = self.system.var_association.borrow_mut().insert(
+            self.id.clone(),
+            Associated::Guess(qty.into().normalized()),
+        ) else {
             panic!(
                 "Variable already has associated guess or binding, cannot add a guess"
             )
