@@ -199,8 +199,8 @@ impl Quantity {
     ///
     /// For example, `10 eV` becomes `1.602176634e-18 J`.
     /// This also simplifies compositions of scaled but dimensionally equal units: `10 eV/J` becomes `1.602176634e-18 (unitless)`
-    pub fn normalize(self) -> Quantity {
-        let Quantity(mut current_val, mut current_unit) = self;
+    pub fn normalized(&self) -> Quantity {
+        let Quantity(mut current_val, mut current_unit) = self.clone();
 
         loop {
             let normalized = match current_unit {
@@ -856,7 +856,9 @@ impl PartialEq for Quantity {
         if self.0.is_zero() && other.0.is_zero() {
             true
         } else {
-            self.0 == other.0 && self.1 == other.1
+            let n_self = self.normalized();
+            let n_other = other.normalized();
+            n_self.0 == n_other.0 && n_self.1 == n_other.1
         }
     }
 }

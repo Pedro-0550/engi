@@ -8,7 +8,7 @@ fn normalize(c: &mut Criterion) {
         let qty = 50 * unit;
         b.iter_batched(
             || qty.clone(),
-            |qty| qty.normalize(),
+            |qty| qty.normalized(),
             BatchSize::SmallInput,
         );
     });

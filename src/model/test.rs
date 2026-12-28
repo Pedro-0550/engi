@@ -249,15 +249,9 @@ fn modeling() {
 
     r_c.port.p.connect(&v_c.out.p);
     r_c.port.n.connect(&q1.c);
-    r_c.port.i.guess(6 * mA);
-    q1.c.i.guess(6 * mA);
 
     r_b.port.p.connect(&v_b.out.p);
     r_b.port.n.connect(&q1.b);
-    r_b.z.guess(500 * kΩ);
-
-    r_b.port.i.guess(60 * μA);
-    q1.b.i.guess(60 * μA);
 
     [&v_c.out.n, &v_b.out.n, &q1.e].connect(&gnd.pin);
 
@@ -268,20 +262,37 @@ fn modeling() {
 
     r_c.z.bind(10 * kΩ);
     r_c.port.n.v.bind(6 * V);
-    q1.v_be.guess(0.5 * V);
-    q1.v_bc.guess(-5.3 * V);
-    q1.v_t.guess(24 * mV);
     q1.β_f.bind(500);
     q1.β_r.bind(5);
     q1.i_s.bind(10 * fA);
+    q1.v_t.guess(20 * mV);
+    q1.v_be.guess(0.6 * V);
 
     q1_jth.rθ_jc.bind(10 * K / W);
     q1_jth.rθ_ca.bind(20 * K / W);
     q1_jth.t_a.bind(21 * oC);
-    q1_jth.t_c.guess(21 * oC);
-    q1.thermal.t.guess(21 * oC);
-    q1.thermal.p.guess(1 * mW);
 
-    let _solution = system.solve(LmSolver);
-    // todo: add asserts
+    let solution = system.solve(LmSolver);
+    let q1 = solution.get(q1);
+    let r_b = solution.get(r_b);
+    let r_c = solution.get(r_c);
+    let q1_jth = solution.get(q1_jth);
+
+    assert_eq!(q1.v_be, 629.304972993098 * mV);
+    assert_eq!(q1.v_bc, -5.370695027007 * V);
+    assert_eq!(q1.v_ce, 6.0 * V);
+    assert_eq!(q1.v_t, 25.357194462778 * mV);
+
+    assert_eq!(q1.b.i, 1.199999997976 * μA);
+    assert_eq!(q1.c.i, 600.0 * μA);
+    assert_eq!(q1.e.i, 601.199999997976 * μA);
+
+    assert_eq!(r_b.z, 3.642245861982 * MΩ);
+    assert_eq!(r_c.z, 10.0 * kΩ);
+
+    assert_eq!(q1.thermal.p, 3.600755165966 * mW);
+    assert_eq!(q1.thermal.t, 21.108022654979 * oC);
+
+    assert_eq!(q1_jth.t_c, 21.072015103319 * oC);
+    assert_eq!(q1_jth.t_a, 21.0 * oC);
 }

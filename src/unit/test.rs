@@ -18,14 +18,14 @@ pub fn equivalence() {
 
 #[test]
 pub fn normalization() {
-    assert_eq!((10.0 * eV / J).normalize(), 1.602176634e-18);
-    assert_eq!((100.0 * oC).normalize(), 373.15 * K);
-    assert_eq!((3 * B).normalize(), 1000);
+    assert_eq!((10.0 * eV / J).normalized(), 1.602176634e-18);
+    assert_eq!((100.0 * oC).normalized(), 373.15 * K);
+    assert_eq!((3 * B).normalized(), 1000);
 
-    assert_eq!((-20 * dB(J)).normalize(), 0.01 * J);
-    assert_eq!((30 * dB(mW)).normalize(), 1 * W);
-    assert_eq!((-20 * dB).normalize(), 0.01);
-    assert_eq!((5 * Np).normalize(), 148.4131591025766);
+    assert_eq!((-20 * dB(J)).normalized(), 0.01 * J);
+    assert_eq!((30 * dB(mW)).normalized(), 1 * W);
+    assert_eq!((-20 * dB).normalized(), 0.01);
+    assert_eq!((5 * Np).normalized(), 148.4131591025766);
 }
 
 #[test]
