@@ -1,5 +1,5 @@
 use std::{
-    fmt::{Display, Write},
+    fmt::{Display, LowerExp, UpperExp, Write},
     hash::Hash,
     mem,
     ops::*,
@@ -508,31 +508,39 @@ impl Hash for Value {
     }
 }
 
-impl Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Value::Matrix(_mat) => todo!(),
-            Value::Scalar(complex) => {
-                complex.re.fmt(f)?;
+macro_rules! impl_value_display {
+    ($trait:ty) => {
+        impl $trait for Value {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                match self {
+                    Value::Matrix(_mat) => todo!(),
+                    Value::Scalar(complex) => {
+                        <f64 as $trait>::fmt(&complex.re, f)?;
 
-                if complex.re != 0.0 {
-                    if complex.im > 0.0 {
-                        f.write_str(" + ")?;
-                    } else if complex.im < 0.0 {
-                        f.write_str(" - ")?;
+                        if complex.re != 0.0 {
+                            if complex.im > 0.0 {
+                                f.write_str(" + ")?;
+                            } else if complex.im < 0.0 {
+                                f.write_str(" - ")?;
+                            }
+                        }
+
+                        if complex.im != 0.0 {
+                            <f64 as $trait>::fmt(&complex.im.abs(), f)?;
+                            f.write_char('i')?;
+                        }
+
+                        Ok(())
                     }
                 }
-
-                if complex.im != 0.0 {
-                    complex.im.fmt(f)?;
-                    f.write_char('i')?;
-                }
-
-                Ok(())
             }
         }
-    }
+    };
 }
+
+impl_value_display!(Display);
+impl_value_display!(LowerExp);
+impl_value_display!(UpperExp);
 
 /* -------------------------------- FUNCTIONS ------------------------------- */
 

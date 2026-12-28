@@ -52,8 +52,9 @@ derive_more = { version = "2", features = [
 engi-macros = { path = "./macros" }
 
 # fmt
+log = "0.4"
+simplelog = { version = "0.12", features = ["paris"], optional = true }
 tabled = "0.22"
-
 
 [dev-dependencies]
 criterion = "0.8"
@@ -67,7 +68,13 @@ itertools = "0.15"
 [features]
 ## Uses usize for expression node IDs, allowing up to 2^64 nodes on 64-bit systems, instead of the default 2^16
 ## Should only be enabled if you actually need that many nodes, since larger IDs have a performance cost
-large_exprs = []
+# (not actually measured :pray:)
+usize_ids = []
+
+## Uses simplelog as a default logging facade.
+simplelog = ["dep:simplelog"]
+
+default = ["simplelog"]
 
 [[bench]]
 name = "diff"

@@ -258,7 +258,6 @@ impl Quantity {
         let rounded_mag = ((mag / 3.0).floor() as i32 * 3).clamp(-30, 30);
 
         let scale = 10.0f64.pow(rounded_mag);
-        println!("{}", rounded_mag);
 
         fn prefixalize_inner(unit: Unit, rounded_mag: i32) -> Option<Unit> {
             let scale = 10.0f64.pow(rounded_mag);

@@ -246,7 +246,6 @@ impl CompiledExpr {
 /* -------------------------------------------------------------------------- */
 
 use num::complex::c64;
-
 macro_rules! impl_math_fns {
     ($($unary:ident),*; $($binary:ident),*; $($unary_to_r:ident),*) => {
         struct MathFns {
@@ -254,6 +253,8 @@ macro_rules! impl_math_fns {
             $($unary_to_r: FuncRef,)*
             $($binary: FuncRef,)*
         }
+            // TODO: add a stable ffi-safe return value
+            #[allow(improper_ctypes_definitions)]
             $(unsafe extern "sysv64" fn $unary(re: f64, im: f64) -> (f64, f64) {
                 let z = c64(re, im).$unary();
                 (z.re, z.im)
@@ -264,6 +265,7 @@ macro_rules! impl_math_fns {
                 x
             })*
 
+            #[allow(improper_ctypes_definitions)]
             $(unsafe extern "sysv64" fn $binary(a_re: f64, a_im: f64, b_re: f64, b_im: f64) -> (f64, f64) {
                 let z = c64(a_re, a_im).$binary(c64(b_re, b_im));
                 (z.re, z.im)

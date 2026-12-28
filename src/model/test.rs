@@ -282,52 +282,6 @@ fn modeling() {
     q1.thermal.t.guess(21 * oC);
     q1.thermal.p.guess(1 * mW);
 
-    let solution = system.solve(LmSolver);
-    // println!(
-    //     "{}",
-    //     side_by_side(
-    //         &[
-    //             solution.get(q1).table().to_string(),
-    //             solution.get(q1_jth).table().to_string(),
-    //             solution.get(r_b).table().to_string(),
-    //             solution.get(r_c).table().to_string()
-    //         ],
-    //         1
-    //     )
-    // );
-}
-
-fn side_by_side(tables: &[String], gap: usize) -> String {
-    let lines: Vec<Vec<&str>> =
-        tables.iter().map(|table| table.lines().collect()).collect();
-
-    let widths: Vec<usize> = lines
-        .iter()
-        .map(|table| {
-            table.iter().map(|line| line.chars().count()).max().unwrap_or(0)
-        })
-        .collect();
-
-    let height = lines.iter().map(Vec::len).max().unwrap_or(0);
-    let separator = " ".repeat(gap);
-
-    (0..height)
-        .map(|i| {
-            lines
-                .iter()
-                .zip(&widths)
-                .map(|(table, width)| {
-                    let line = table.get(i).copied().unwrap_or("");
-                    format!(
-                        "{line}{}",
-                        " ".repeat(width - line.chars().count())
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(&separator)
-                .trim_end()
-                .to_string()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    let _solution = system.solve(LmSolver);
+    // todo: add asserts
 }

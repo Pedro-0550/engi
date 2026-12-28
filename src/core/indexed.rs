@@ -3,10 +3,10 @@ use std::{
     ops::{Index, IndexMut},
 };
 
-#[cfg(feature = "large_exprs")]
+#[cfg(feature = "usize_ids")]
 pub type Size = usize;
 
-#[cfg(not(feature = "large_exprs"))]
+#[cfg(not(feature = "usize_ids"))]
 pub type Size = u16;
 
 #[macro_export]

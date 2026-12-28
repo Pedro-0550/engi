@@ -1,9 +1,10 @@
-// TODO : convert to wirtinger
-/* --------------------------------- TRAITS --------------------------------- */
+use std::cell::Cell;
 
 use ahash::AHashMap;
 use itertools::Itertools;
 use levenberg_marquardt::{LeastSquaresProblem, LevenbergMarquardt};
+#[cfg(not(feature = "simplelog"))]
+use log::info;
 use nalgebra::{DMatrix, DVector, Dyn, Owned};
 use num::{
     Complex,
@@ -12,49 +13,45 @@ use num::{
 use rayon::iter::{
     IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
 };
+#[cfg(feature = "simplelog")]
+use simplelog::info;
+use thiserror::Error;
 
 use crate::{
     core::value::Value,
     diff::CompiledWirtinger,
     expr::{Expr, imag, jit::CompiledExpr, real},
-    model::{Variable, solve::Solver},
+    model::{
+        Variable,
+        solve::{Solution, Solver},
+    },
     symbol::Symbol,
 };
 
-/* -------------------------------- CONSTANTS ------------------------------- */
+/* -------------------------------------------------------------------------- */
 
 const IM_ZERO_TOL: f64 = 1e-16;
 
-/* --------------------------------- STRUCTS -------------------------------- */
-
 pub struct LmSolver;
-pub struct LmProblem {
-    residuals: Vec<CompiledExpr>,
-    jacobian: Vec<Vec<CompiledWirtinger>>,
-    x: DVector<Complex64>,
-    symbols: Vec<Symbol>,
+
+#[derive(Debug, Error)]
+pub enum LmError {
+    #[error("LM solver failed: {0:?}")]
+    SolverError(levenberg_marquardt::TerminationReason),
+
+    #[error("Residual too large: {0:.3e}")]
+    ExcessiveResidual(f64),
 }
 
-// /// Solves 1-variable blocks symbolically, by manipulating equations algebraically, obtaining exact solutions
-// pub struct SymbolicSolver;
-
-/* ---------------------------------- IMPLS --------------------------------- */
-
-// impl NloptSolver {
-//     pub fn new(algo: Algorithm) -> Self {
-//         Self { algo }
-//     }
-// }
-
 impl Solver for LmSolver {
-    type Error = levenberg_marquardt::TerminationReason;
+    type Error = LmError;
 
     fn solve(
         &self,
         residuals: Vec<Expr>,
         // constraints: Vec<Constraint>,
         guesses: &AHashMap<Variable, Value>,
-    ) -> Result<Vec<(Variable, Value)>, Self::Error> {
+    ) -> Solution<LmSolver> {
         let mut symbols =
             residuals.iter().flat_map(|resid| resid.symbols()).collect_vec();
 
@@ -105,6 +102,7 @@ impl Solver for LmSolver {
                 symbols.len(),
                 symbols.iter().map(|s| scale_and_start(&guesses, *s).1),
             ),
+            n_eval: Cell::new(0),
             jacobian,
             residuals: compiled_residuals,
             symbols: symbols.clone(),
@@ -113,23 +111,11 @@ impl Solver for LmSolver {
             .with_ftol(1e-16)
             .with_xtol(1e-14)
             .with_gtol(1e-10)
-            .with_patience(10000)
+            .with_patience(100)
             .with_scale_diag(false)
             .minimize(problem);
 
-        assert!(
-            report.termination.was_successful(),
-            "{:?}",
-            &report.termination
-        );
-
-        assert!(
-            report.objective_function.abs() < 1e-13,
-            "{:.3e}",
-            report.objective_function.abs()
-        );
-
-        let mut out: Vec<(Variable, Value)> = Vec::new();
+        let mut x: Vec<(Variable, Value)> = Vec::new();
         for (i, s) in symbols.into_iter().enumerate() {
             let scale = scale_and_start(guesses, s).0;
 
@@ -140,11 +126,29 @@ impl Solver for LmSolver {
                 im = 0.0;
             }
 
-            out.push((Variable(s), c64(re, im).into()))
+            x.push((Variable(s), c64(re, im).into()))
         }
 
-        Ok(out)
+        let err = if !report.termination.was_successful() {
+            Some(LmError::SolverError(report.termination))
+        } else if report.objective_function.abs() > 1e-13 {
+            Some(LmError::ExcessiveResidual(report.objective_function.abs()))
+        } else {
+            None
+        };
+
+        Solution { x, err }
     }
+}
+
+/* -------------------------------------------------------------------------- */
+
+pub struct LmProblem {
+    residuals: Vec<CompiledExpr>,
+    n_eval: Cell<usize>,
+    jacobian: Vec<Vec<CompiledWirtinger>>,
+    x: DVector<Complex64>,
+    symbols: Vec<Symbol>,
 }
 
 impl LmProblem {
@@ -191,8 +195,12 @@ impl LeastSquaresProblem<f64, Dyn, Dyn> for LmProblem {
 
     fn residuals(&self) -> Option<DVector<f64>> {
         let f = self.evaluate();
-        println!("|f(x)| -> {}", f.norm());
+        let n_eval = self.n_eval.get();
 
+        if n_eval % 50 == 0 {
+            info!("eval {n_eval}, |f(x)| -> {}", f.norm());
+        }
+        self.n_eval.set(n_eval + 1);
         Some(f)
     }
 

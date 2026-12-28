@@ -1,6 +1,10 @@
-use std::fmt::Debug;
+use std::{any::type_name_of_val, error::Error, fmt::Debug};
 
 use ahash::AHashMap;
+#[cfg(not(feature = "simplelog"))]
+use log::{error, info};
+#[cfg(feature = "simplelog")]
+use simplelog::{error, info};
 
 use crate::{
     core::value::Value,
@@ -14,14 +18,19 @@ use crate::{
 
 pub mod lm;
 
-pub trait Solver {
-    type Error: Debug;
+pub struct Solution<S: Solver> {
+    pub x: Vec<(Variable, Value)>,
+    pub err: Option<S::Error>,
+}
+
+pub trait Solver: Sized {
+    type Error: Error;
 
     fn solve(
         &self,
         residuals: Vec<Expr>,
         guesses: &AHashMap<Variable, Value>,
-    ) -> Result<Vec<(Variable, Value)>, Self::Error>;
+    ) -> Solution<Self>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -155,18 +164,17 @@ impl System {
         let compiled = self.clone().compile();
 
         for mut block in compiled.blocks.into_iter().rev() {
-            println!("Working block: [");
-            for eq in &block {
-                println!("   {eq}");
-            }
-            println!("]");
+            info!(
+                "Starting work on new block with <green>{}</> equations",
+                block.len()
+            );
 
             let bindings = knowns
                 .iter()
                 .map(|(var, val)| (var.0, val.clone().into()))
                 .collect();
 
-            println!("simplifying");
+            info!("Simplifying");
 
             block.retain_mut(|resid| {
                 if let Some(subbed) = resid.substituted(&bindings) {
@@ -177,26 +185,41 @@ impl System {
             });
 
             if block.is_empty() {
-                println!("empty");
+                info!("Block is <red>empty</> after simplification, skipping");
 
                 continue;
+            } else {
+                info!(
+                    "<green>{}</> equations after simplification",
+                    block.len()
+                );
             }
 
             if block.iter().map(|resid| resid.symbols()).flatten().count() == 0
             {
                 // Found a block that has equations but relates no symbols.
                 // This indicates a soundness hole in the solver, as residuals equal to 0 are removed before checking.
-                // If there is some residual function left which is not zero but also takes no arguments, its unsolvable
+                // If there is some residual function left that is a constant != 0, its unsolvable
                 // Unsolvability is checked by bipartite matching so this is a soundness issue
+                // this actualyl happened once which is why i check it lol
                 panic!("This should never happen")
             }
 
-            println!("solving");
+            info!("Starting solver, using {}", type_name_of_val(&solver));
 
-            let solution = solver.solve(block, &guesses).unwrap();
-            knowns.extend(solution);
+            let solution = solver.solve(block, &guesses);
 
-            println!("done");
+            if let Some(e) = solution.err {
+                error!("Solver failed! Stopped at:");
+                for (Variable(s), x_i) in solution.x {
+                    error!("{s} => {x_i:.3e}");
+                }
+                error!("Solver failed with error `{e}`");
+                panic!()
+            }
+
+            info!("Solver done");
+            knowns.extend(solution.x);
 
             // propagate solutions over equality connectors
             for (a, adj) in &*self.adjacency.borrow() {

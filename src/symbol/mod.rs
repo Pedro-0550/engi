@@ -17,7 +17,26 @@ pub mod constants;
 /* -------------------------------- CONSTANTS ------------------------------- */
 
 static SYMBOLS: LazyLock<ConcurrentConsed<Meta, MetaId>> =
-    LazyLock::new(|| ConcurrentConsed::default());
+    LazyLock::new(|| {
+        // we initialize simplelog here beceause you cant do much without symbols so its the earliest place
+        #[cfg(feature = "simplelog")]
+        {
+            use log::LevelFilter;
+            use simplelog::{
+                ColorChoice, ConfigBuilder, TermLogger, TerminalMode,
+            };
+
+            TermLogger::init(
+                LevelFilter::Info,
+                ConfigBuilder::new().add_filter_ignore_str("cranelift").build(),
+                TerminalMode::Mixed,
+                ColorChoice::Auto,
+            )
+            .unwrap();
+        }
+
+        ConcurrentConsed::default()
+    });
 id!(MetaId);
 
 /* --------------------------------- STRUCTS -------------------------------- */
